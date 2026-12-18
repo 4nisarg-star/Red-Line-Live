@@ -15,7 +15,7 @@ const FOCUS_KM = 3.4;
 const DETAIL_ZOOM = 2.6;
 
 /** Everything that glows or labels is sized in screen pixels, so it looks the same at every zoom. */
-const LABEL_PX = 12;
+const LABEL_PX = 10.5;
 const LANE_PX = 4.5;
 const TAIL_PX = 11;
 
@@ -82,7 +82,7 @@ function planLabels(
     const runs = delayed.get(id);
     const text = STATIONS[idx].name;
     const height = runs ? font * 2.4 : font * 1.4;
-    const width = text.length * font * 0.52 + font * 1.3;
+    const width = text.length * font * 0.68 + font * 1.5;
 
     // Skip a label that would sit on top of one we already placed.
     if (out.some((l) => Math.abs(l.y - p.y) < (l.height + height) / 2)) continue;
@@ -388,10 +388,10 @@ export function TrackMap({ trains, selectedId, mode, onSelect, delayed }: Props)
               <rect
                 className="lbl-pill"
                 x={pillX}
-                y={l.y - font * 0.78}
+                y={l.y - font * 0.95}
                 width={l.width}
-                height={font * 1.56}
-                rx={font * 0.78}
+                height={font * 1.9}
+                rx={font * 0.15}
               />
             )}
             <text
@@ -401,7 +401,7 @@ export function TrackMap({ trains, selectedId, mode, onSelect, delayed }: Props)
               y={l.y + font * 0.34}
               textAnchor={l.selected ? 'middle' : anchor}
             >
-              {l.text}
+              {l.text.toUpperCase()}
             </text>
             {l.delayText && (
               <text
@@ -411,7 +411,7 @@ export function TrackMap({ trains, selectedId, mode, onSelect, delayed }: Props)
                 y={l.y + font * 1.62}
                 textAnchor={anchor}
               >
-                {l.delayText}
+                {l.delayText.toUpperCase()}
               </text>
             )}
           </g>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { GlassButton, GlassInput, GlassSheet } from '@zakisheriff/liquid-glass';
 import { STATIONS, stationById } from '../data/stations';
-import { StarIcon } from './Icons';
+import { CloseIcon, StarIcon } from './Icons';
+import { Sheet } from './ui/Sheet';
 
 interface Props {
   open: boolean;
@@ -26,51 +26,59 @@ export function StationPicker({ open, selectedId, favorites, onSelect, onToggleF
   };
 
   return (
-    <GlassSheet open={open} onClose={onClose} detents={['medium', 'large']} aria-label="Choose a station">
-      <div className="sheet-pad">
-        <GlassInput
-          type="search"
-          placeholder="Search Red Line stations"
-          aria-label="Search stations"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onClear={() => setQuery('')}
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-        />
-        <div className="stn-scroll">
-          {favs.length > 0 && (
-            <>
-              <div className="list-label">Favorites</div>
-              <ul className="stn-list">
-                {favs.map((s) => (
-                  <Item key={`f-${s.id}`} id={s.id} name={s.name} selected={s.id === selectedId} fav onPick={pick} onFav={onToggleFavorite} />
-                ))}
-              </ul>
-            </>
-          )}
-          <div className="list-label">{q ? 'Results' : 'All stations, Howard to 95th'}</div>
-          {filtered.length === 0 ? (
-            <div className="empty-sub">No station matches "{query}".</div>
-          ) : (
-            <ul className="stn-list">
-              {filtered.map((s) => (
-                <Item
-                  key={s.id}
-                  id={s.id}
-                  name={s.name}
-                  selected={s.id === selectedId}
-                  fav={favorites.includes(s.id)}
-                  onPick={pick}
-                  onFav={onToggleFavorite}
-                />
-              ))}
-            </ul>
+    <Sheet open={open} onClose={onClose} eyebrow="Howard to 95th" title="Choose a station" tall>
+      <div className="sheet-field">
+        <div className="field">
+          <input
+            type="search"
+            placeholder="Search Red Line stations"
+            aria-label="Search stations"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            enterKeyHint="search"
+          />
+          {query && (
+            <button className="field-clear" onClick={() => setQuery('')} aria-label="Clear search">
+              <CloseIcon width={16} height={16} />
+            </button>
           )}
         </div>
       </div>
-    </GlassSheet>
+      <div className="sheet-body">
+        {favs.length > 0 && (
+          <>
+            <div className="eyebrow list-label">Favorites</div>
+            <ul className="stn-list">
+              {favs.map((s) => (
+                <Item key={`f-${s.id}`} id={s.id} name={s.name} selected={s.id === selectedId} fav onPick={pick} onFav={onToggleFavorite} />
+              ))}
+            </ul>
+          </>
+        )}
+        <div className="eyebrow list-label">{q ? 'Results' : 'All stations'}</div>
+        {filtered.length === 0 ? (
+          <div className="empty-sub">No station matches "{query}".</div>
+        ) : (
+          <ul className="stn-list">
+            {filtered.map((s) => (
+              <Item
+                key={s.id}
+                id={s.id}
+                name={s.name}
+                selected={s.id === selectedId}
+                fav={favorites.includes(s.id)}
+                onPick={pick}
+                onFav={onToggleFavorite}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+    </Sheet>
   );
 }
 
@@ -90,15 +98,14 @@ function Item({ id, name, selected, fav, onPick, onFav }: ItemProps) {
         <span className="stn-pip" />
         <span>{name}</span>
       </button>
-      <GlassButton
-        size="sm"
-        variant={fav ? 'tinted-filled' : 'clear'}
-        tint="#ff2d55"
-        icon={<StarIcon filled={fav} width={18} height={18} />}
+      <button
+        className="ibtn ghost"
         onClick={() => onFav(id)}
         aria-pressed={fav}
         aria-label={fav ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
-      />
+      >
+        <StarIcon filled={fav} width={17} height={17} />
+      </button>
     </li>
   );
 }

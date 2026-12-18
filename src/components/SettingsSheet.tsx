@@ -1,6 +1,8 @@
-import { GlassButton, GlassSegmented, GlassSheet, GlassSwitch } from '@zakisheriff/liquid-glass';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import type { Settings, TextSize } from '../lib/types';
+import { Segmented } from './ui/Segmented';
+import { Sheet } from './ui/Sheet';
+import { Switch } from './ui/Switch';
 
 interface Props {
   open: boolean;
@@ -15,21 +17,18 @@ export function SettingsSheet({ open, settings, onChange, onClose }: Props) {
   const { canInstall, install, standalone, isIOS } = useInstallPrompt();
 
   return (
-    <GlassSheet open={open} onClose={onClose} aria-label="Settings">
-      <div className="sheet-pad">
-        <h2 className="sheet-title">Settings</h2>
-
+    <Sheet open={open} onClose={onClose} eyebrow="Red Line Live" title="Settings">
+      <div className="sheet-body">
         <div className="setting">
           <div>
             <div className="setting-name">Text size</div>
             <div className="setting-help">Scales the whole board.</div>
           </div>
-          <GlassSegmented
-            size="sm"
+          <Segmented
+            label="Text size"
             options={['S', 'M', 'L']}
             value={Math.max(0, SIZES.indexOf(settings.size))}
             onChange={(i) => onChange({ ...settings, size: SIZES[i] })}
-            aria-label="Text size"
           />
         </div>
 
@@ -38,7 +37,7 @@ export function SettingsSheet({ open, settings, onChange, onClose }: Props) {
             <div className="setting-name">Keep screen awake</div>
             <div className="setting-help">Good for a dock or desk display.</div>
           </div>
-          <GlassSwitch checked={settings.keepAwake} onChange={(v) => onChange({ ...settings, keepAwake: v })} aria-label="Keep screen awake" />
+          <Switch label="Keep screen awake" checked={settings.keepAwake} onChange={(v) => onChange({ ...settings, keepAwake: v })} />
         </div>
 
         <div className="setting">
@@ -46,7 +45,7 @@ export function SettingsSheet({ open, settings, onChange, onClose }: Props) {
             <div className="setting-name">Demo data</div>
             <div className="setting-help">Simulated trains, useful offline or for trying the app.</div>
           </div>
-          <GlassSwitch checked={settings.demo} onChange={(v) => onChange({ ...settings, demo: v })} tint="#ffb02e" aria-label="Demo data" />
+          <Switch label="Demo data" checked={settings.demo} onChange={(v) => onChange({ ...settings, demo: v })} />
         </div>
 
         {!standalone && (canInstall || isIOS) && (
@@ -58,9 +57,9 @@ export function SettingsSheet({ open, settings, onChange, onClose }: Props) {
               </div>
             </div>
             {canInstall && (
-              <GlassButton size="sm" variant="filled" tint="#ff2d55" onClick={install}>
+              <button className="btn solid" onClick={install}>
                 Install
-              </GlassButton>
+              </button>
             )}
           </div>
         )}
@@ -70,6 +69,6 @@ export function SettingsSheet({ open, settings, onChange, onClose }: Props) {
           affiliated with or endorsed by the CTA.
         </p>
       </div>
-    </GlassSheet>
+    </Sheet>
   );
 }

@@ -38,7 +38,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.size = settings.size;
-    document.documentElement.dataset.theme = 'dark';
+    document.documentElement.dataset.theme = 'ink';
   }, [settings.size]);
 
   // Stations a delayed train is heading into, so the map can flag them.

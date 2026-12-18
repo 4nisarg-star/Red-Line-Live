@@ -1,8 +1,19 @@
 # Red Line Live
 
+**Live demo:** https://iridescent-lolly-0d9e03.netlify.app (runs on real CTA data; Settings has a demo mode with a simulated line)
+
 Live Chicago Red Line arrivals and a real-time train map, built as an installable PWA. It started as a single-file Berwyn station tracker and grew into a full app: any station, favorites, a live line map, and a server-side API proxy.
 
 Unofficial. Train data comes from the CTA Train Tracker API. Not affiliated with or endorsed by the Chicago Transit Authority.
+
+## How it grew
+
+| Version | What it was | Where |
+| --- | --- | --- |
+| v0 | Single-file kiosk display for one station (Berwyn), user pastes an API key | [`archive/original-berwyn-tracker`](archive/original-berwyn-tracker) |
+| v1 | Full app: any station, favorites, live map, server-side key, tests | this repo |
+
+The rebuild fixed the main weaknesses of v0: the key no longer lives in the browser, the CTA's timezone-less timestamps are converted correctly, and the data layer is tested.
 
 ## Features
 

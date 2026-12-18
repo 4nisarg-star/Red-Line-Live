@@ -45,3 +45,7 @@ export function minutesUntil(etaMs: number, now: number): number {
 export function formatClock(ms: number): string {
   return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
+
+export function formatClockSeconds(ms: number): string {
+  return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+}

@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrivalPanel } from './components/ArrivalBoard';
-import { Header } from './components/Header';
+import { useCallback, useEffect, useState } from 'react';
+import { Board } from './components/Board';
 import { SettingsSheet } from './components/SettingsSheet';
 import { StationPicker } from './components/StationPicker';
 import { StatusPill } from './components/StatusPill';
-import { TrackMap, type MapMode } from './components/TrackMap';
 import { DEFAULT_STATION_ID, stationById } from './data/stations';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useNow } from './hooks/useNow';
@@ -23,8 +21,7 @@ export default function App() {
   const [stationId, setStationId] = useLocalStorage('rl:station', DEFAULT_STATION_ID);
   const [favorites, setFavorites] = useLocalStorage<string[]>('rl:favorites', [DEFAULT_STATION_ID]);
   const [settings, setSettings] = useLocalStorage<Settings>('rl:settings', DEFAULT_SETTINGS);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [mode, setMode] = useState<MapMode>('focus');
+  const [dock, setDock] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -34,22 +31,14 @@ export default function App() {
   const arrivals = usePolling((s) => getArrivals(station.id, settings.demo, s), 20000, `arr:${station.id}:${settings.demo}`);
   const positions = usePolling((s) => getPositions(settings.demo, s), 12000, `pos:${settings.demo}`);
 
-  useWakeLock(settings.keepAwake);
+  // Dock mode always keeps the screen on, whatever the setting says.
+  useWakeLock(settings.keepAwake || dock);
 
   useEffect(() => {
     document.documentElement.dataset.size = settings.size;
     document.documentElement.dataset.theme = 'ink';
   }, [settings.size]);
 
-  // Stations a delayed train is heading into, so the map can flag them.
-  const delayed = useMemo(() => {
-    const map = new Map<string, string[]>();
-    for (const t of positions.data ?? []) {
-      if (!t.delayed || !t.nextStationId) continue;
-      map.set(t.nextStationId, [...(map.get(t.nextStationId) ?? []), t.run]);
-    }
-    return map;
-  }, [positions.data]);
   const delayedCount = (positions.data ?? []).filter((t) => t.delayed).length;
 
   const isFavorite = favorites.includes(station.id);
@@ -57,35 +46,23 @@ export default function App() {
     (id: string) => setFavorites((prev) => (prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id])),
     [setFavorites],
   );
-  const selectStation = useCallback(
-    (id: string) => {
-      setStationId(id);
-      setMode('focus');
-    },
-    [setStationId],
-  );
-  const toggleMode = useCallback(() => setMode((m) => (m === 'focus' ? 'overview' : 'focus')), []);
+  const selectStation = useCallback((id: string) => setStationId(id), [setStationId]);
   const closePicker = useCallback(() => setPickerOpen(false), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const enterDock = useCallback(() => setDock(true), []);
+  const exitDock = useCallback(() => setDock(false), []);
 
   return (
     <div className="app">
-      <div className="bg" aria-hidden />
-
-      <div className="maplayer">
-        <TrackMap trains={positions.data} selectedId={station.id} mode={mode} onSelect={selectStation} delayed={delayed} />
-      </div>
-
-      <Header
+      <Board
         station={station}
-        favorites={favorites}
         isFavorite={isFavorite}
-        mode={mode}
-        onToggleMode={toggleMode}
-        onSelect={selectStation}
-        onToggleFavorite={() => toggleFavorite(station.id)}
-        onOpenPicker={() => setPickerOpen(true)}
-        onOpenSettings={() => setSettingsOpen(true)}
+        arrivals={arrivals.data}
+        loading={arrivals.loading}
+        error={arrivals.error}
+        trains={positions.data}
+        now={now}
+        dock={dock}
         status={
           <StatusPill
             demo={settings.demo}
@@ -98,26 +75,22 @@ export default function App() {
             onRetry={arrivals.refresh}
           />
         }
-      />
-
-      <ArrivalPanel
-        station={station}
-        arrivals={arrivals.data}
-        loading={arrivals.loading}
-        error={arrivals.error}
-        now={now}
-        open={panelOpen}
-        onToggle={() => setPanelOpen((v) => !v)}
+        onSelect={selectStation}
+        onToggleFavorite={() => toggleFavorite(station.id)}
+        onOpenPicker={() => setPickerOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onEnterDock={enterDock}
+        onExitDock={exitDock}
       />
 
       <StationPicker
-          open={pickerOpen}
-          selectedId={station.id}
-          favorites={favorites}
-          onSelect={selectStation}
-          onToggleFavorite={toggleFavorite}
-          onClose={closePicker}
-        />
+        open={pickerOpen}
+        selectedId={station.id}
+        favorites={favorites}
+        onSelect={selectStation}
+        onToggleFavorite={toggleFavorite}
+        onClose={closePicker}
+      />
       <SettingsSheet open={settingsOpen} settings={settings} onChange={setSettings} onClose={closeSettings} />
     </div>
   );

@@ -5,6 +5,7 @@ import App from './App';
 import './styles/hairline/tokens.css';
 import './styles/hairline/themes.css';
 import './styles/index.css';
+import './styles/board.css';
 
 registerSW({ immediate: true });
 

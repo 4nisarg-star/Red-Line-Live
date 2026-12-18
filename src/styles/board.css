@@ -1,0 +1,990 @@
+/* The board: skinny map, pop-up zoom, wide numbers and dock mode (Draft C).
+   Wide screens: map | zoom | numbers.  Tall screens: numbers over zoom over a strip map.
+   Everything is a 1px line, corners are sharp, and motion plays once and only moves things that already exist. */
+
+/* ---------- Shared sizing ---------- */
+.board[data-layout='land'],
+.dock[data-layout='cols'] {
+  --pad-x: clamp(24px, 4vw, 48px);
+  /* The numerals fit two digits in a column, and never outgrow the height of the screen. */
+  --big: min(30dvh, 25cqw);
+  --unit: 22px;
+}
+.board[data-layout='port'],
+.dock[data-layout='rows'] {
+  --pad: clamp(22px, 5.6vw, 40px);
+  --big: min(24dvh, 42cqw);
+  --unit: 16px;
+  --rowpad: clamp(14px, 3dvh, 28px);
+}
+.board {
+  --k: 1; /* numerals shrink while the zoom is open */
+}
+.board[data-layout='land'][data-open='true'] {
+  --k: 0.62;
+}
+.board[data-layout='port'][data-open='true'] {
+  --k: 0.72;
+}
+.dock {
+  --k: 1;
+}
+
+.board {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  background: var(--bg);
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+}
+.board[data-layout='land'] {
+  --rail-w: clamp(200px, 18vw, 230px);
+  --zoom-w: clamp(340px, 34vw, 430px);
+  --sp: clamp(84px, 15.5dvh, 124px);
+}
+.board[data-layout='port'] {
+  flex-direction: column;
+  --zh: clamp(250px, 27dvh, 320px);
+  --psp: clamp(116px, 30vw, 160px);
+  --strip-h: clamp(170px, 18dvh, 190px);
+}
+
+/* ---------- Left rail: the skinny map ---------- */
+.rail {
+  position: relative;
+  flex: none;
+  width: var(--rail-w);
+  border-right: var(--rule) solid var(--line);
+}
+.rail-eyebrow {
+  position: absolute;
+  left: 28px;
+  top: clamp(16px, 4.3dvh, 34px);
+}
+
+.strip {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  touch-action: manipulation;
+}
+.strip[data-axis='v'] {
+  left: 0;
+  right: 0;
+  top: clamp(52px, 11.5dvh, 92px);
+  bottom: clamp(20px, 5dvh, 40px);
+}
+.strip-line {
+  position: absolute;
+  background: var(--line-strong);
+}
+.strip-lit {
+  position: absolute;
+  background: var(--accent);
+  box-shadow: 0 0 16px 2px var(--accent);
+}
+.strip-stn {
+  position: absolute;
+  --tw: 12px;
+  --th: 1px;
+}
+.strip-tick {
+  position: absolute;
+  background: var(--ink-faint);
+  transition:
+    background var(--dur),
+    width var(--dur),
+    height var(--dur);
+  width: var(--tw);
+  height: var(--th);
+}
+.strip-stn[data-sel='true'] .strip-tick {
+  background: var(--ink);
+}
+.strip-stn[data-focus='true'] .strip-tick {
+  background: var(--accent);
+}
+.strip-train {
+  position: absolute;
+  background: var(--ink);
+}
+.strip-train[data-delayed='true'] {
+  background: var(--amber);
+}
+
+/* vertical */
+.strip[data-axis='v'] .strip-line {
+  left: 40px;
+  width: var(--rule);
+  top: 0;
+  bottom: 0;
+}
+.strip[data-axis='v'] .strip-lit {
+  left: 39px;
+  width: 3px;
+  top: var(--a);
+  height: var(--s);
+  transition:
+    top var(--dur-slow) var(--ease-out),
+    height var(--dur-slow) var(--ease-out);
+}
+.strip[data-axis='v'] .strip-stn {
+  left: 0;
+  right: 0;
+  top: var(--at);
+  height: 0;
+}
+.strip[data-axis='v'] .strip-stn[data-focus='true'] {
+  --tw: 28px;
+  --th: 3px;
+}
+.strip[data-axis='v'] .strip-tick {
+  left: calc(40px - var(--tw) / 2);
+  top: -1px;
+}
+.strip-name {
+  position: absolute;
+  left: 68px;
+  top: -9px;
+  font: 400 11px/18px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-faint);
+  transition:
+    color var(--dur),
+    font-size var(--dur);
+}
+.strip-stn[data-sel='true'] .strip-name {
+  color: var(--accent);
+}
+.strip-stn[data-focus='true'] .strip-name {
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 13px;
+}
+.strip[data-axis='v'] .strip-train {
+  top: var(--at);
+  width: 4px;
+  height: 14px;
+  margin-top: -7px;
+}
+.strip[data-axis='v'] .strip-train[data-dir='north'] {
+  left: 28px;
+}
+.strip[data-axis='v'] .strip-train[data-dir='south'] {
+  left: 48px;
+}
+
+/* horizontal */
+.strip[data-axis='h'] {
+  left: var(--pad);
+  right: var(--pad);
+  top: 50px;
+  height: 44px;
+}
+.strip[data-axis='h'] .strip-line {
+  left: 0;
+  right: 0;
+  top: 22px;
+  height: var(--rule);
+}
+.strip[data-axis='h'] .strip-lit {
+  top: 21px;
+  height: 3px;
+  left: var(--a);
+  width: var(--s);
+  transition:
+    left var(--dur-slow) var(--ease-out),
+    width var(--dur-slow) var(--ease-out);
+}
+.strip[data-axis='h'] .strip-stn {
+  --tw: 1px;
+  --th: 10px;
+  top: 0;
+  left: var(--at);
+  width: 0;
+  height: 100%;
+}
+.strip[data-axis='h'] .strip-stn[data-sel='true'] {
+  --th: 16px;
+}
+.strip[data-axis='h'] .strip-stn[data-focus='true'] {
+  --tw: 3px;
+  --th: 28px;
+}
+.strip[data-axis='h'] .strip-tick {
+  left: -1px;
+  top: calc(22px - var(--th) / 2);
+}
+.strip[data-axis='h'] .strip-train {
+  left: var(--at);
+  width: 14px;
+  height: 4px;
+  margin-left: -7px;
+}
+.strip[data-axis='h'] .strip-train[data-dir='north'] {
+  top: 8px;
+}
+.strip[data-axis='h'] .strip-train[data-dir='south'] {
+  top: 32px;
+}
+.strip-float {
+  position: absolute;
+  /* centred over the marker, but never past either end of the strip */
+  left: clamp(var(--hw), var(--at), calc(100% - var(--hw)));
+  top: -34px;
+  transform: translateX(-50%);
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink);
+  transition: left var(--dur-slow) var(--ease-out);
+}
+.strip-end {
+  position: absolute;
+  top: 50px;
+  font: 400 11px var(--font-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.strip-end[data-end='start'] {
+  left: 0;
+}
+.strip-end[data-end='end'] {
+  right: 0;
+}
+
+/* ---------- The zoom ---------- */
+.zoom {
+  position: relative;
+  flex: none;
+  width: 0;
+  height: 100%;
+  overflow: hidden;
+  border-right: var(--rule) solid transparent;
+  transition:
+    width var(--dur-slow) var(--ease-out),
+    border-color var(--dur-slow) var(--ease-out);
+}
+.board[data-open='true'] .zoom {
+  width: var(--zoom-w);
+  border-right-color: var(--line);
+}
+.zoom-in {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--zoom-w);
+  height: 100%;
+}
+.zoom-scroll {
+  position: absolute;
+  inset: 0;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.zoom-scroll::-webkit-scrollbar {
+  display: none;
+}
+.zoom-scroll[data-axis='v'] {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+  mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+}
+.zoom-scroll[data-axis='h'] {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+}
+.zoom-pad {
+  flex: none;
+}
+.zoom-scroll[data-axis='v'] .zoom-pad {
+  height: calc(50% - var(--sp) / 2);
+}
+.zoom-scroll[data-axis='h'] .zoom-pad {
+  width: calc(50% - var(--psp) / 2);
+}
+.zoom-row {
+  position: relative;
+  display: block;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: inherit;
+  scroll-snap-align: center;
+  --tw: 20px;
+  --th: 1px;
+  --fs: 20px;
+}
+.zoom-scroll[data-axis='v'] .zoom-row {
+  width: 100%;
+  height: var(--sp);
+}
+.zoom-scroll[data-axis='h'] .zoom-row {
+  width: var(--psp);
+  height: 100%;
+  --fs: clamp(14px, 3.6vw, 18px);
+}
+.zoom-row[data-focus='true'] {
+  --tw: 44px;
+  --th: 2px;
+}
+.zoom-scroll[data-axis='v'] .zoom-row[data-focus='true'] {
+  /* Long names such as Cermak-Chinatown shrink to fit the width of the zoom. */
+  --fs: min(36px, calc((var(--zoom-w) - 170px) / (var(--len) * 0.56)));
+}
+.zoom-scroll[data-axis='h'] .zoom-row[data-focus='true'] {
+  --tw: 2px;
+  --th: 44px;
+  --fs: min(clamp(20px, 5.4vw, 28px), calc(var(--psp) * 1.5 / (var(--len) * 0.56)));
+}
+.zoom-line {
+  position: absolute;
+  background: var(--line-strong);
+}
+.zoom-tick {
+  position: absolute;
+  background: var(--ink-faint);
+  width: var(--tw);
+  height: var(--th);
+  transition:
+    background var(--dur),
+    width var(--dur),
+    height var(--dur);
+}
+.zoom-row[data-sel='true'] .zoom-tick {
+  background: var(--accent);
+}
+.zoom-row[data-focus='true'] .zoom-tick {
+  background: var(--ink);
+}
+.zoom-name {
+  position: absolute;
+  white-space: nowrap;
+  font-size: var(--fs);
+  font-weight: 300;
+  color: var(--ink-dim);
+  opacity: max(0.3, calc(0.85 - var(--d) * 0.15));
+  transition:
+    color var(--dur),
+    font-size var(--dur),
+    opacity var(--dur);
+}
+.zoom-row[data-sel='true'] .zoom-name {
+  color: var(--accent);
+}
+.zoom-row[data-focus='true'] .zoom-name {
+  color: var(--ink);
+  opacity: 1;
+}
+.zoom-tag {
+  position: absolute;
+  font: 500 10px var(--font-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.zoom-train {
+  position: absolute;
+  background: var(--ink);
+}
+.zoom-train[data-delayed='true'] {
+  background: var(--amber);
+}
+.zoom-marker {
+  position: absolute;
+  pointer-events: none;
+  background: var(--accent);
+  box-shadow: 0 0 20px 3px var(--accent);
+}
+.zoom-hint {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  font: 400 12px var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+/* vertical zoom (wide screens) */
+.zoom-scroll[data-axis='v'] .zoom-line {
+  left: 110px;
+  width: var(--rule);
+  top: 0;
+  bottom: 0;
+}
+.zoom-scroll[data-axis='v'] .zoom-tick {
+  left: calc(110px - var(--tw) / 2);
+  top: 50%;
+}
+.zoom-scroll[data-axis='v'] .zoom-name {
+  left: 150px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.zoom-scroll[data-axis='v'] .zoom-tag {
+  left: 150px;
+  top: calc(50% + var(--fs) / 2 + 8px);
+}
+.zoom-scroll[data-axis='v'] .zoom-train {
+  width: 6px;
+  height: 22px;
+  top: calc(var(--sp) / 2 + var(--off) * var(--sp) - 11px);
+}
+.zoom-scroll[data-axis='v'] .zoom-train[data-dir='north'] {
+  left: 76px;
+}
+.zoom-scroll[data-axis='v'] .zoom-train[data-dir='south'] {
+  left: 118px;
+}
+.zoom-scroll[data-axis='v'] ~ .zoom-marker {
+  left: 109px;
+  width: 3px;
+  top: 50%;
+  height: 90px;
+  margin-top: -45px;
+}
+.zoom .zoom-hint {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 36px 28px clamp(16px, 4.5dvh, 36px);
+  /* rows scroll away under the hint instead of colliding with it */
+  background: linear-gradient(to top, var(--bg) 55%, transparent);
+}
+
+/* horizontal zoom (tall screens) */
+.zoom-scroll[data-axis='h'] .zoom-line {
+  left: 0;
+  right: 0;
+  top: 48%;
+  height: var(--rule);
+}
+.zoom-scroll[data-axis='h'] .zoom-tick {
+  left: 50%;
+  margin-left: -1px;
+  top: 48%;
+  transform: translateY(-50%);
+}
+.zoom-scroll[data-axis='h'] .zoom-name {
+  left: 0;
+  right: 0;
+  top: calc(48% + 40px);
+  text-align: center;
+}
+.zoom-scroll[data-axis='h'] .zoom-tag {
+  left: 0;
+  right: 0;
+  top: calc(48% + 40px + var(--fs) + 10px);
+  text-align: center;
+}
+.zoom-scroll[data-axis='h'] .zoom-train {
+  width: 22px;
+  height: 5px;
+  left: calc(var(--psp) / 2 + var(--off) * var(--psp) - 11px);
+}
+.zoom-scroll[data-axis='h'] .zoom-train[data-dir='north'] {
+  top: calc(48% - 24px);
+}
+.zoom-scroll[data-axis='h'] .zoom-train[data-dir='south'] {
+  top: calc(48% + 14px);
+}
+.zoom-scroll[data-axis='h'] ~ .zoom-marker {
+  left: 50%;
+  margin-left: -45px;
+  width: 90px;
+  top: 48%;
+  height: 3px;
+  margin-top: -1px;
+}
+.pzoom {
+  position: relative;
+  flex: none;
+  height: 0;
+  overflow: hidden;
+  border-top: var(--rule) solid transparent;
+  transition:
+    height var(--dur-slow) var(--ease-out),
+    border-color var(--dur-slow) var(--ease-out);
+}
+.board[data-open='true'] .pzoom {
+  height: var(--zh);
+  border-top-color: var(--line);
+}
+.pzoom-in {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--zh);
+}
+.pzoom .zoom-hint {
+  left: var(--pad);
+  top: 16px;
+}
+
+/* ---------- Stage: title, numbers, footer ---------- */
+.stage {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+
+.hdr {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+  align-items: start;
+}
+.hdr .eyebrow {
+  grid-area: 1 / 1;
+}
+.hdr-actions {
+  grid-area: 1 / 2 / 3 / 3;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+.hdr-actions .ibtn {
+  width: 44px;
+  height: 44px;
+}
+.dock-btn,
+.dock-exit {
+  min-height: 44px;
+  padding: 0 1.2rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+}
+.name {
+  grid-area: 2 / 1;
+  margin: 8px 0 0;
+  font-family: var(--font-body);
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.stage .hdr {
+  padding: clamp(16px, 4.3dvh, 34px) var(--pad-x) 0;
+}
+.stage .name {
+  /* Shrinks with the stage, which gets narrower while the zoom is open, and with long names. */
+  font-size: max(24px, min(52px, 8dvh, calc((100cqw - 250px - 2 * var(--pad-x)) / (var(--len) * 0.56))));
+}
+.board[data-layout='port'] > .hdr {
+  padding: clamp(18px, 3dvh, 30px) var(--pad) 0;
+  align-items: center;
+}
+.board[data-layout='port'] .hdr-actions {
+  grid-area: 1 / 2;
+  align-items: center;
+}
+.board[data-layout='port'] .name {
+  grid-area: 2 / 1 / 3 / 3;
+  margin-top: 6px;
+  font-size: min(clamp(30px, 10.5vw, 64px), calc((100vw - 2 * var(--pad)) / (var(--len) * 0.56)));
+}
+
+.times {
+  flex: 1;
+  min-height: 0;
+  container-type: inline-size;
+  display: flex;
+}
+.times[data-layout='cols'] {
+  /* both lanes start at the same height, and the pair is centred as one block */
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: center;
+  align-items: start;
+  padding: 0 var(--pad-x);
+}
+.times[data-layout='rows'] {
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 var(--pad);
+}
+
+.lane {
+  min-width: 0;
+  animation: reveal var(--dur-slow) var(--ease-out) backwards;
+}
+.lane[data-dir='south'] {
+  animation-delay: 110ms;
+}
+.lane[data-dir='north'] {
+  animation-delay: 55ms;
+}
+.times[data-layout='cols'] .lane {
+  flex: 1;
+}
+.times[data-layout='cols'] .lane[data-dir='north'] {
+  padding-right: 32px;
+  border-right: var(--rule) solid var(--line);
+}
+.times[data-layout='cols'] .lane[data-dir='south'] {
+  padding-left: 40px;
+}
+.lane-head {
+  min-height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.lbl {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  line-height: 1.2;
+}
+.lbl b {
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+.times[data-layout='rows'] .lbl {
+  white-space: nowrap;
+}
+.times[data-layout='rows'] .big {
+  flex: none;
+}
+.times[data-layout='rows'] .side {
+  flex: 1 1 auto;
+}
+.big {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  white-space: nowrap;
+}
+.times[data-layout='cols'] .big {
+  margin-top: 10px;
+  /* "Due" is set smaller than a digit, so both lanes sit on the same baseline */
+  min-height: calc(var(--big) * var(--ts) * var(--k) * 0.95);
+  align-items: baseline;
+  align-items: last baseline;
+  transition: min-height var(--dur-slow) var(--ease-out);
+}
+.times[data-layout='rows'] .big {
+  gap: 8px;
+}
+.num {
+  font-size: calc(var(--big) * var(--ts) * var(--k));
+  line-height: 0.95;
+  font-weight: 200;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  transition: font-size var(--dur-slow) var(--ease-out);
+}
+.num[data-due='true'] {
+  font-size: calc(var(--big) * var(--ts) * var(--k) * 0.5);
+  font-weight: 300;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.unit {
+  font-size: var(--unit);
+  font-weight: 300;
+  color: var(--ink-dim);
+}
+.nexts {
+  display: flex;
+  gap: 1.2em;
+  font-weight: 300;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.times[data-layout='cols'] .nexts {
+  margin-top: 14px;
+  font-size: 1.25rem;
+}
+.times[data-layout='rows'] .lane {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.times[data-layout='rows'] .lane + .lane {
+  border-top: var(--rule) solid var(--line);
+  padding-top: var(--rowpad);
+}
+.times[data-layout='rows'] .lane:not(:last-child) {
+  padding-bottom: var(--rowpad);
+}
+.times[data-layout='rows'] .side {
+  text-align: right;
+  min-width: 0;
+}
+.times[data-layout='rows'] .nexts {
+  justify-content: flex-end;
+  gap: 0.9em;
+  margin-top: 8px;
+  font-size: clamp(15px, 2.7vw, 22px);
+}
+.flags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.times[data-layout='rows'] .flags {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.5rem;
+  border: var(--rule) solid var(--line-strong);
+  border-radius: var(--radius);
+  font: 500 0.6rem var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.tag-amber,
+.tag-delay {
+  color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 70%, transparent);
+}
+.note {
+  white-space: normal;
+  font-size: clamp(1.05rem, 2.6cqw, 1.7rem);
+  font-weight: 300;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.note small {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+.sk {
+  display: block;
+  background: linear-gradient(90deg, var(--line), var(--line-strong), var(--line));
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+.sk-num {
+  width: calc(var(--big) * var(--ts) * var(--k) * 0.6);
+  height: calc(var(--big) * var(--ts) * var(--k) * 0.7);
+  transition:
+    width var(--dur-slow) var(--ease-out),
+    height var(--dur-slow) var(--ease-out);
+}
+
+/* the live dot and update time */
+.foot {
+  flex: none;
+}
+.stage .foot {
+  padding: 0 var(--pad-x) clamp(20px, 4.5dvh, 36px);
+}
+.foot .status,
+.dock-foot .status {
+  gap: 0.3rem 10px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-dim);
+}
+
+/* narrow phones: slightly smaller header controls so the title row doesn't crowd */
+@media (max-width: 430px) {
+  .board[data-layout='port'] .hdr-actions {
+    gap: 0.25rem;
+  }
+  .board[data-layout='port'] .hdr-actions .ibtn {
+    width: 40px;
+    height: 40px;
+  }
+  .board[data-layout='port'] .dock-btn {
+    min-height: 40px;
+    padding: 0 0.9rem;
+  }
+}
+
+/* tall screens: the strip map and its update time along the bottom */
+.pfoot {
+  position: relative;
+  flex: none;
+  height: var(--strip-h);
+  border-top: var(--rule) solid var(--line);
+}
+.pfoot .foot {
+  position: absolute;
+  left: var(--pad);
+  bottom: clamp(14px, 2.6dvh, 24px);
+}
+
+/* ---------- Dock mode ---------- */
+.dock {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink-faint);
+  --dpad: clamp(22px, 3.5vw, 48px);
+}
+.dock[data-layout='cols'] {
+  --exit-gap: 120px;
+}
+.dock[data-layout='rows'] {
+  --exit-gap: 90px;
+}
+.aod {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--dpad) + var(--safe-t)) calc(var(--dpad) + var(--safe-r)) calc(var(--dpad) + var(--safe-b))
+    calc(var(--dpad) + var(--safe-l));
+  /* A few pixels of drift over two minutes, so a screen left on overnight doesn't burn in. */
+  animation: aod 120s ease-in-out infinite alternate;
+}
+.dock-exit {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--dpad) + var(--safe-t));
+  right: calc(var(--dpad) + var(--safe-r));
+}
+.dock-lanes {
+  flex: none;
+  position: relative;
+  height: 64px;
+  margin-right: var(--exit-gap);
+}
+.dock-station {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--rule);
+  background: var(--accent);
+}
+.dock-letter {
+  position: absolute;
+  left: 14px;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: var(--ink-faint);
+}
+.dock-letter[data-dir='north'] {
+  top: 10px;
+}
+.dock-letter[data-dir='south'] {
+  top: 38px;
+}
+.dock-track {
+  position: absolute;
+  left: 40px;
+  right: 0;
+  top: 0;
+  bottom: 0;
+}
+.dock-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--rule);
+  background: var(--line);
+}
+.dock-rail[data-dir='north'] {
+  top: 20px;
+}
+.dock-rail[data-dir='south'] {
+  top: 48px;
+}
+.dock-dot {
+  position: absolute;
+  left: var(--p);
+  width: 12px;
+  height: 5px;
+  background: var(--ink-faint);
+  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--ink-faint) 70%, transparent);
+  /* Positions come from the real arrival times, so each light creeps toward the station as its train does. */
+  transition: left 1s linear;
+}
+.dock-dot[data-dir='north'] {
+  top: 18px;
+}
+.dock-dot[data-dir='south'] {
+  top: 46px;
+}
+.dock-dot[data-delayed='true'] {
+  background: var(--amber);
+  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--amber) 60%, transparent);
+}
+.dock-times {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.dock-times .times {
+  flex: 1;
+  padding: 0;
+}
+.dock .times[data-layout='cols'] .lane[data-dir='south'] {
+  padding-left: 40px;
+}
+.dock .num,
+.dock .unit,
+.dock .nexts,
+.dock .lbl,
+.dock .note {
+  color: var(--ink-faint);
+}
+.dock .num[data-due='true'] {
+  color: var(--ink-faint);
+}
+.dock-foot {
+  flex: none;
+  padding-top: 16px;
+}
+.dock-name {
+  font-size: clamp(30px, 4.2dvh, 40px);
+  line-height: 1;
+  font-weight: 300;
+  color: var(--ink-faint);
+}
+.dock-foot .status {
+  margin-top: 8px;
+  color: var(--ink-faint);
+}
+
+@keyframes aod {
+  to {
+    transform: translate(10px, 8px);
+  }
+}

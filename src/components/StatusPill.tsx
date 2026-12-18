@@ -1,4 +1,4 @@
-import { formatClock } from '../lib/time';
+import { formatClock, formatClockSeconds } from '../lib/time';
 
 interface Props {
   demo: boolean;
@@ -26,7 +26,7 @@ export function StatusPill({ demo, loading, error, hasData, updatedAt, trains, d
     text = error;
   } else if (!loading && updatedAt) {
     tone = 'live';
-    text = `Live / ${formatClock(updatedAt)}`;
+    text = `Updated ${formatClockSeconds(updatedAt)}`;
   }
 
   return (

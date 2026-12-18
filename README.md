@@ -14,18 +14,22 @@ Unofficial. Train data comes from the CTA Train Tracker API. Not affiliated with
 | --- | --- | --- |
 | v0 | Single-file kiosk display for one station (Berwyn), user pastes an API key | [`archive/original-berwyn-tracker`](archive/original-berwyn-tracker) |
 | v1.0 | Full app: any station, favorites, live map, server-side key, tests, liquid glass interface | commit `254a3b8` |
-| v1.1 | Hairline redesign: new interface on the Hairline UI kit, map labels restyled, liquid-glass dependency removed | this repo |
+| v1.1 | Hairline redesign: new interface on the Hairline UI kit, map labels restyled, liquid-glass dependency removed | PR #1 |
+| v1.2 | Board layout: skinny line map, pop-up zoom, large side-by-side countdowns, dock mode, one layout for phone, iPad and web | this branch |
 
 The rebuild fixed the main weaknesses of v0: the key no longer lives in the browser, the CTA's timezone-less timestamps are converted correctly, and the data layer is tested.
 
 ## Features
 
 - Arrivals for any of the 33 Red Line stations, split by direction, with a live countdown and Approaching, Delayed and Scheduled flags
-- Thin-line map of the Red Line's real shape, with every running train drawn as a bright red LED moving in real time. Tap any station to jump to it
-- Delay markers: a train that is running late turns its LED ring amber, and the station it is heading into pulses amber with the run number
-- Hairline interface: 1px lines, mono caps labels, one red accent and sharp corners over a full-screen map, with the map and the numbers on one screen
+- Skinny map of the whole line on the left (or along the bottom on tall screens), with every running train placed from live positions. Delayed trains are amber
+- Tap or scroll the map and a zoomed list pops up. Scrolling it moves the lit stretch of the map, tapping a station commits it, and after about 2.5 seconds idle it folds back to the map and the numbers
+- Large side-by-side countdowns for north and south, with the two following trains in small type underneath, and the time of the last update
+- Dock mode: a dim, always-on style screen with only the moving train lights, the numbers, direction and station. It keeps the screen awake and drifts slowly to avoid burn-in
+- Works on phone, web and iPad. Landscape uses the side-by-side layout, portrait stacks the numbers and runs the map along the bottom
+- Hairline interface: 1px lines, mono caps labels, one red accent and sharp corners
 - Station search and favorites, remembered between visits
-- Installable on iOS and Android, works as a dock display (keep screen awake, adjustable text size, compact landscape layout)
+- Installable on iOS and Android, with adjustable text size and a keep-awake setting
 - Demo mode with a simulated Red Line, so the app works offline and anyone can try it without an API key
 - Polls only while the tab is visible, keeps the last good data on screen if the network drops
 
@@ -38,7 +42,7 @@ Browser (React PWA)  ->  /api/arrivals, /api/positions  ->  Netlify Function  ->
 - `netlify/functions/cta.mts` is a small proxy. The CTA API is http-only with no CORS headers, so a page cannot call it directly. The proxy fixes that, keeps the API key in an environment variable instead of the client bundle, validates input, and sets edge cache headers so many users share one upstream call.
 - `src/lib/api.ts` normalizes the CTA payloads (including quirks like a single result arriving as an object instead of an array).
 - `src/lib/time.ts` converts CTA timestamps, which are Chicago local time with no zone, into real epochs, so countdowns are right on a device in any time zone.
-- `src/lib/geometry.ts` projects station coordinates into a smooth track curve, at true scale, and snaps each train onto it.
+- `src/lib/line.ts` maps train latitudes onto the station index, works out the lit range of the map, the next arrivals per direction and the dock lane positions. It is pure and tested.
 - `src/lib/mock.ts` is a deterministic simulation where arrival predictions and train positions always agree.
 - `src/hooks/usePolling.ts` handles polling, abort on change, tab visibility and stale data.
 

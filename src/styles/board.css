@@ -6,28 +6,11 @@
 .board[data-layout='land'],
 .dock[data-layout='cols'] {
   --pad-x: clamp(24px, 4vw, 48px);
-  /* The numerals fit two digits in a column, and never outgrow the height of the screen. */
-  --big: min(30dvh, 25cqw);
-  --unit: 22px;
 }
 .board[data-layout='port'],
 .dock[data-layout='rows'] {
   --pad: clamp(22px, 5.6vw, 40px);
-  --big: min(24dvh, 42cqw);
-  --unit: 16px;
-  --rowpad: clamp(14px, 3dvh, 28px);
-}
-.board {
-  --k: 1; /* numerals shrink while the zoom is open */
-}
-.board[data-layout='land'][data-open='true'] {
-  --k: 0.62;
-}
-.board[data-layout='port'][data-open='true'] {
-  --k: 0.72;
-}
-.dock {
-  --k: 1;
+  --rowpad: clamp(10px, 2dvh, 20px);
 }
 
 .board {
@@ -47,7 +30,7 @@
   flex-direction: column;
   --zh: clamp(250px, 27dvh, 320px);
   --psp: clamp(116px, 30vw, 160px);
-  --strip-h: clamp(170px, 18dvh, 190px);
+  --strip-h: clamp(200px, 22dvh, 226px);
 }
 
 /* ---------- Left rail: the skinny map ---------- */
@@ -78,166 +61,158 @@
   top: clamp(52px, 11.5dvh, 92px);
   bottom: clamp(20px, 5dvh, 40px);
 }
-.strip-line {
-  position: absolute;
-  background: var(--line-strong);
-}
-.strip-lit {
-  position: absolute;
-  background: var(--accent);
-  box-shadow: 0 0 16px 2px var(--accent);
-}
-.strip-stn {
-  position: absolute;
-  --tw: 12px;
-  --th: 1px;
-}
-.strip-tick {
-  position: absolute;
-  background: var(--ink-faint);
-  transition:
-    background var(--dur),
-    width var(--dur),
-    height var(--dur);
-  width: var(--tw);
-  height: var(--th);
-}
-.strip-stn[data-sel='true'] .strip-tick {
-  background: var(--ink);
-}
-.strip-stn[data-focus='true'] .strip-tick {
-  background: var(--accent);
-}
-.strip-train {
-  position: absolute;
-  background: var(--ink);
-}
-.strip-train[data-delayed='true'] {
-  background: var(--amber);
-}
-
-/* vertical */
-.strip[data-axis='v'] .strip-line {
-  left: 40px;
-  width: var(--rule);
-  top: 0;
-  bottom: 0;
-}
-.strip[data-axis='v'] .strip-lit {
-  left: 39px;
-  width: 3px;
-  top: var(--a);
-  height: var(--s);
-  transition:
-    top var(--dur-slow) var(--ease-out),
-    height var(--dur-slow) var(--ease-out);
-}
-.strip[data-axis='v'] .strip-stn {
-  left: 0;
-  right: 0;
-  top: var(--at);
-  height: 0;
-}
-.strip[data-axis='v'] .strip-stn[data-focus='true'] {
-  --tw: 28px;
-  --th: 3px;
-}
-.strip[data-axis='v'] .strip-tick {
-  left: calc(40px - var(--tw) / 2);
-  top: -1px;
-}
-.strip-name {
-  position: absolute;
-  left: 68px;
-  top: -9px;
-  font: 400 11px/18px var(--font-mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--ink-faint);
-  transition:
-    color var(--dur),
-    font-size var(--dur);
-}
-.strip-stn[data-sel='true'] .strip-name {
-  color: var(--accent);
-}
-.strip-stn[data-focus='true'] .strip-name {
-  color: var(--ink);
-  font-weight: 500;
-  font-size: 13px;
-}
-.strip[data-axis='v'] .strip-train {
-  top: var(--at);
-  width: 4px;
-  height: 14px;
-  margin-top: -7px;
-}
-.strip[data-axis='v'] .strip-train[data-dir='north'] {
-  left: 28px;
-}
-.strip[data-axis='v'] .strip-train[data-dir='south'] {
-  left: 48px;
-}
-
-/* horizontal */
 .strip[data-axis='h'] {
   left: var(--pad);
   right: var(--pad);
-  top: 50px;
-  height: 44px;
+  top: 40px;
+  height: 84px;
 }
-.strip[data-axis='h'] .strip-line {
-  left: 0;
-  right: 0;
-  top: 22px;
-  height: var(--rule);
+.strip-svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
 }
-.strip[data-axis='h'] .strip-lit {
-  top: 21px;
-  height: 3px;
-  left: var(--a);
-  width: var(--s);
+
+/* the track at its real shape, with a bar on each station and a lit stretch that follows the browsing */
+.trk,
+.trk-ticks,
+.trk-lit {
+  fill: none;
+}
+.trk {
+  stroke: var(--ink-faint);
+  stroke-width: 1;
+}
+.trk-ticks {
+  stroke: var(--ink-dim);
+  stroke-width: 1;
+}
+.trk-lit {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: butt;
+  filter: drop-shadow(0 0 6px var(--accent));
   transition:
-    left var(--dur-slow) var(--ease-out),
-    width var(--dur-slow) var(--ease-out);
+    stroke-dasharray var(--dur-slow) var(--ease-out),
+    stroke-dashoffset var(--dur-slow) var(--ease-out);
 }
-.strip[data-axis='h'] .strip-stn {
-  --tw: 1px;
-  --th: 10px;
+
+/* the committed station, and the one being browsed */
+.mark {
+  position: absolute;
+  left: 0;
   top: 0;
-  left: var(--at);
+  pointer-events: none;
+  transition:
+    transform var(--dur-slow) var(--ease-out),
+    opacity var(--dur) var(--ease-out);
+}
+.strip[data-axis='v'] .mark-sel {
+  width: 28px;
+  height: 2px;
+  margin: -1px 0 0 -14px;
+}
+.strip[data-axis='h'] .mark-sel {
+  width: 2px;
+  height: 28px;
+  margin: -14px 0 0 -1px;
+}
+.mark-sel {
+  background: var(--accent);
+  box-shadow: 0 0 12px 1px var(--accent);
+}
+.strip[data-axis='v'] .mark-focus {
+  width: 40px;
+  height: 3px;
+  margin: -1.5px 0 0 -20px;
+}
+.strip[data-axis='h'] .mark-focus {
+  width: 3px;
+  height: 40px;
+  margin: -20px 0 0 -1.5px;
+}
+.mark-focus {
+  background: var(--ink);
+  box-shadow: 0 0 10px 1px color-mix(in srgb, var(--ink) 60%, transparent);
+  opacity: 0;
+}
+.mark-focus[data-on='true'] {
+  opacity: 1;
+}
+
+/* names: hidden until the zoom is open, then only the stations near the one being browsed */
+.strip-name {
+  position: absolute;
+  transform: translateY(-50%);
+  font: 400 10px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ink-faint);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--dur) var(--ease-out),
+    color var(--dur) var(--ease-out);
+}
+.strip-name[data-d='0'] {
+  opacity: 1;
+  color: var(--ink);
+  font-weight: 500;
+}
+.strip-name[data-d='1'] {
+  opacity: 0.7;
+}
+.strip-name[data-d='2'] {
+  opacity: 0.45;
+}
+.strip-name[data-d='3'] {
+  opacity: 0.25;
+}
+.strip[data-open='true'] .strip-name[data-sel='true'] {
+  opacity: 1;
+  color: var(--accent);
+}
+
+/* the neon dots: one per running train, tweened along the track by the browser */
+.train {
+  position: absolute;
+  left: 0;
+  top: 0;
   width: 0;
-  height: 100%;
+  height: 0;
+  pointer-events: none;
+  transition-property: transform;
+  transition-timing-function: linear;
+  transition-duration: 0ms;
+  will-change: transform;
 }
-.strip[data-axis='h'] .strip-stn[data-sel='true'] {
-  --th: 16px;
+.train i {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 12%, #fff);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
+    0 0 7px 2px var(--accent),
+    0 0 18px 6px color-mix(in srgb, var(--accent) 45%, transparent);
 }
-.strip[data-axis='h'] .strip-stn[data-focus='true'] {
-  --tw: 3px;
-  --th: 28px;
+.train[data-delayed='true'] i {
+  background: color-mix(in srgb, var(--amber) 12%, #fff);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--amber) 60%, transparent),
+    0 0 7px 2px var(--amber),
+    0 0 18px 6px color-mix(in srgb, var(--amber) 45%, transparent);
 }
-.strip[data-axis='h'] .strip-tick {
-  left: -1px;
-  top: calc(22px - var(--th) / 2);
-}
-.strip[data-axis='h'] .strip-train {
-  left: var(--at);
-  width: 14px;
-  height: 4px;
-  margin-left: -7px;
-}
-.strip[data-axis='h'] .strip-train[data-dir='north'] {
-  top: 8px;
-}
-.strip[data-axis='h'] .strip-train[data-dir='south'] {
-  top: 32px;
-}
+
+/* sideways strip only */
 .strip-float {
   position: absolute;
-  /* centred over the marker, but never past either end of the strip */
-  left: clamp(var(--hw), var(--at), calc(100% - var(--hw)));
-  top: -34px;
+  top: -26px;
+  left: clamp(var(--hw), var(--cx), calc(100% - var(--hw)));
   transform: translateX(-50%);
   font-size: 15px;
   font-weight: 400;
@@ -245,15 +220,23 @@
   text-transform: uppercase;
   white-space: nowrap;
   color: var(--ink);
-  transition: left var(--dur-slow) var(--ease-out);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    left var(--dur-slow) var(--ease-out),
+    opacity var(--dur) var(--ease-out);
+}
+.strip-float[data-on='true'] {
+  opacity: 1;
 }
 .strip-end {
   position: absolute;
-  top: 50px;
+  top: calc(100% + 6px);
   font: 400 11px var(--font-mono);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--ink-dim);
+  pointer-events: none;
 }
 .strip-end[data-end='start'] {
   left: 0;
@@ -587,6 +570,18 @@
   white-space: nowrap;
   color: var(--ink);
 }
+.name-btn {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-align: left;
+  white-space: inherit;
+  cursor: pointer;
+}
 .stage .hdr {
   padding: clamp(16px, 4.3dvh, 34px) var(--pad-x) 0;
 }
@@ -608,24 +603,48 @@
   font-size: min(clamp(30px, 10.5vw, 64px), calc((100vw - 2 * var(--pad)) / (var(--len) * 0.56)));
 }
 
+/* The numerals fill whatever room the title, the buttons and the footer leave. The room is measured on this
+   box (a size container), so the numerals follow it as the zoom opens and closes, frame by frame.
+   --dg is how many digits the numbers have; it is animated, so going from 9 to 10 minutes zooms the
+   numerals down smoothly instead of snapping. */
+@property --dg {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
 .times {
+  --dg: 1;
   flex: 1;
   min-height: 0;
-  container-type: inline-size;
+  container-type: size;
   display: flex;
+  transition: --dg var(--dur-slow) var(--ease-out);
+  /* A digit is about 0.6em wide, and "Due" about 2.1em. */
+  --digit: 0.6;
+  --due-em: 2.15;
 }
 .times[data-layout='cols'] {
-  /* both lanes start at the same height, and the pair is centred as one block */
   display: grid;
   grid-template-columns: 1fr 1fr;
-  align-content: center;
-  align-items: start;
-  padding: 0 var(--pad-x);
+  grid-template-rows: minmax(0, 1fr);
+  padding: 14px var(--pad-x) 8px;
+  /* room inside one lane, and what the title row, label row and the two following trains take */
+  --lane-w: calc(50cqw - 36px);
+  --chrome: calc(104px * var(--ts));
+  --fs-h: calc((100cqh - var(--chrome)) / 0.8);
+  --fs-w: calc((var(--lane-w) - 14px) / (var(--dg) * var(--digit) + 0.17));
+  --fs: max(40px, min(var(--fs-h), var(--fs-w)));
+  --fs-due: max(30px, min(var(--fs), calc(var(--lane-w) / var(--due-em))));
 }
 .times[data-layout='rows'] {
   flex-direction: column;
-  justify-content: center;
   padding: 0 var(--pad);
+  --side-w: calc(140px * var(--ts));
+  --room: calc(100cqw - var(--side-w) - 14px);
+  --fs-h: calc((50cqh - var(--rowpad) - 6px) / 0.8);
+  --fs-w: calc(var(--room) / (var(--dg) * var(--digit) + 0.17));
+  --fs: max(40px, min(var(--fs-h), var(--fs-w)));
+  --fs-due: max(30px, min(var(--fs), calc(var(--room) / var(--due-em))));
 }
 
 .lane {
@@ -639,7 +658,10 @@
   animation-delay: 55ms;
 }
 .times[data-layout='cols'] .lane {
-  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
 }
 .times[data-layout='cols'] .lane[data-dir='north'] {
   padding-right: 32px;
@@ -679,41 +701,45 @@
 }
 .big {
   display: flex;
-  align-items: baseline;
-  gap: 14px;
+  align-items: center;
   white-space: nowrap;
 }
-.times[data-layout='cols'] .big {
-  margin-top: 10px;
-  /* "Due" is set smaller than a digit, so both lanes sit on the same baseline */
-  min-height: calc(var(--big) * var(--ts) * var(--k) * 0.95);
+.fig {
+  display: flex;
   align-items: baseline;
-  align-items: last baseline;
-  transition: min-height var(--dur-slow) var(--ease-out);
+  gap: 0.1em;
 }
-.times[data-layout='rows'] .big {
-  gap: 8px;
+.times[data-layout='cols'] .big {
+  flex: 1;
+  min-height: 0;
 }
 .num {
-  font-size: calc(var(--big) * var(--ts) * var(--k));
-  line-height: 0.95;
+  font-size: var(--fs);
+  line-height: 0.8;
   font-weight: 200;
   letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
-  transition: font-size var(--dur-slow) var(--ease-out);
+  animation: numin var(--dur-slow) var(--ease-out) backwards;
 }
 .num[data-due='true'] {
-  font-size: calc(var(--big) * var(--ts) * var(--k) * 0.5);
+  font-size: var(--fs-due);
   font-weight: 300;
   letter-spacing: 0;
   text-transform: uppercase;
   color: var(--accent);
 }
 .unit {
-  font-size: var(--unit);
+  margin-left: 0.5em;
+  font-size: clamp(16px, calc(var(--fs) * 0.1), 44px);
   font-weight: 300;
   color: var(--ink-dim);
+}
+@keyframes numin {
+  from {
+    opacity: 0;
+    transform: translateY(0.06em);
+  }
 }
 .nexts {
   display: flex;
@@ -727,6 +753,8 @@
   font-size: 1.25rem;
 }
 .times[data-layout='rows'] .lane {
+  flex: 1;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -795,11 +823,8 @@
   animation: shimmer 1.4s linear infinite;
 }
 .sk-num {
-  width: calc(var(--big) * var(--ts) * var(--k) * 0.6);
-  height: calc(var(--big) * var(--ts) * var(--k) * 0.7);
-  transition:
-    width var(--dur-slow) var(--ease-out),
-    height var(--dur-slow) var(--ease-out);
+  width: calc(var(--fs) * 0.6);
+  height: calc(var(--fs) * 0.7);
 }
 
 /* the live dot and update time */
@@ -870,6 +895,11 @@
   flex-direction: column;
   padding: calc(var(--dpad) + var(--safe-t)) calc(var(--dpad) + var(--safe-r)) calc(var(--dpad) + var(--safe-b))
     calc(var(--dpad) + var(--safe-l));
+}
+.dock[data-layout='cols'] .aod {
+  flex-direction: row;
+}
+.aod {
   /* A few pixels of drift over two minutes, so a screen left on overnight doesn't burn in. */
   animation: aod 120s ease-in-out infinite alternate;
 }
@@ -879,72 +909,113 @@
   top: calc(var(--dpad) + var(--safe-t));
   right: calc(var(--dpad) + var(--safe-r));
 }
-.dock-lanes {
-  flex: none;
+.dock-mapbox {
   position: relative;
-  height: 64px;
+  flex: none;
+}
+.dock[data-layout='cols'] .dock-mapbox {
+  width: clamp(190px, 21vw, 300px);
+  margin-right: var(--dpad);
+}
+.dock[data-layout='rows'] .dock-mapbox {
+  height: clamp(120px, 17dvh, 170px);
   margin-right: var(--exit-gap);
 }
-.dock-station {
+.dock-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* leave the top corner clear for the Exit button */
+.dock[data-layout='cols'] .dock-main {
+  padding-top: 56px;
+}
+
+/* the close-up map: the same drawing as the board's, turned down to a glow */
+.strip.dock-map,
+.dock .strip.dock-map[data-axis='v'],
+.dock .strip.dock-map[data-axis='h'] {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  overflow: hidden;
+  /* the track fades out toward both ends, so the map has no hard edge */
+  -webkit-mask-image: linear-gradient(var(--fade-dir), transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(var(--fade-dir), transparent, #000 14%, #000 86%, transparent);
+}
+.dock-map[data-axis='v'] {
+  --fade-dir: to bottom;
+}
+.dock-map[data-axis='h'] {
+  --fade-dir: to right;
+}
+.dock .trk {
+  stroke: var(--line-strong);
+}
+.dock .trk-ticks {
+  stroke: var(--ink-faint);
+  opacity: 0.6;
+}
+.dock .mark-sel {
+  opacity: 0.8;
+  box-shadow: 0 0 8px 1px color-mix(in srgb, var(--accent) 70%, transparent);
+  transition: none;
+}
+/* Trains arrive by their times, a second at a time, so each one slides rather than steps. */
+.dock .train.dock-train {
+  transition:
+    transform 1s linear,
+    opacity 1s linear;
+}
+.dock .train i {
+  opacity: 0.62;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),
+    0 0 6px 1px color-mix(in srgb, var(--accent) 80%, transparent),
+    0 0 14px 4px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.dock .train[data-delayed='true'] i {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--amber) 45%, transparent),
+    0 0 6px 1px color-mix(in srgb, var(--amber) 80%, transparent),
+    0 0 14px 4px color-mix(in srgb, var(--amber) 32%, transparent);
+}
+/* a slow ring that spreads out from the station, now and then */
+.dock-pulse {
   position: absolute;
   left: 0;
   top: 0;
-  bottom: 0;
-  width: var(--rule);
-  background: var(--accent);
+  width: 0;
+  height: 0;
+  pointer-events: none;
 }
-.dock-letter {
+.dock-pulse i {
   position: absolute;
-  left: 14px;
-  font-size: 11px;
-  letter-spacing: 0.2em;
-  color: var(--ink-faint);
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  border: var(--rule) solid var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+  animation: ping 7s var(--ease-out) infinite;
 }
-.dock-letter[data-dir='north'] {
-  top: 10px;
+.dock-pulse i + i {
+  animation-delay: 3.5s;
 }
-.dock-letter[data-dir='south'] {
-  top: 38px;
-}
-.dock-track {
-  position: absolute;
-  left: 40px;
-  right: 0;
-  top: 0;
-  bottom: 0;
-}
-.dock-rail {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: var(--rule);
-  background: var(--line);
-}
-.dock-rail[data-dir='north'] {
-  top: 20px;
-}
-.dock-rail[data-dir='south'] {
-  top: 48px;
-}
-.dock-dot {
-  position: absolute;
-  left: var(--p);
-  width: 12px;
-  height: 5px;
-  background: var(--ink-faint);
-  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--ink-faint) 70%, transparent);
-  /* Positions come from the real arrival times, so each light creeps toward the station as its train does. */
-  transition: left 1s linear;
-}
-.dock-dot[data-dir='north'] {
-  top: 18px;
-}
-.dock-dot[data-dir='south'] {
-  top: 46px;
-}
-.dock-dot[data-delayed='true'] {
-  background: var(--amber);
-  box-shadow: 0 0 10px 2px color-mix(in srgb, var(--amber) 60%, transparent);
+@keyframes ping {
+  0% {
+    transform: scale(0.25);
+    opacity: 0.55;
+  }
+  70%,
+  100% {
+    transform: scale(4.5);
+    opacity: 0;
+  }
 }
 .dock-times {
   flex: 1;
@@ -954,9 +1025,6 @@
 .dock-times .times {
   flex: 1;
   padding: 0;
-}
-.dock .times[data-layout='cols'] .lane[data-dir='south'] {
-  padding-left: 40px;
 }
 .dock .num,
 .dock .unit,

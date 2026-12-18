@@ -22,14 +22,14 @@ The rebuild fixed the main weaknesses of v0: the key no longer lives in the brow
 ## Features
 
 - Arrivals for any of the 33 Red Line stations, split by direction, with a live countdown and Approaching, Delayed and Scheduled flags
-- Skinny map of the whole line on the left (or along the bottom on tall screens), with every running train placed from live positions. Delayed trains are amber
-- Tap or scroll the map and a zoomed list pops up. Scrolling it moves the lit stretch of the map, tapping a station commits it, and after about 2.5 seconds idle it folds back to the map and the numbers
-- Large side-by-side countdowns for north and south, with the two following trains in small type underneath, and the time of the last update
-- Dock mode: a dim, always-on style screen with only the moving train lights, the numbers, direction and station. It keeps the screen awake and drifts slowly to avoid burn-in
+- Skinny map of the whole line on the left (or along the bottom on tall screens), drawn in the real shape of the track from station coordinates. Every running train is a small neon dot that glides from station to station at a smoothed, varying speed. Delayed trains are amber
+- Station names stay hidden on the map until you start browsing. Tap or scroll the map and a zoomed list pops up. Scrolling it moves the lit stretch of the map and reveals the names nearby, tapping a station commits it, and after about 2.5 seconds idle it folds back to the map and the numbers
+- Large side-by-side countdowns for north and south that grow to fill all the space left by the station name and menu, with the two following trains in small type underneath, and the time of the last update. The size animates smoothly when the number of digits changes
+- Dock mode: a dim, always-on style screen. A quiet close-up of the track around your station shows the next two trains each way drifting in as neon dots, with a slow pulse ring at the station, like watching trains from a plane. Dots are placed from the arrival times, so each one reaches the station as its number reaches zero. It keeps the screen awake and drifts slowly to avoid burn-in
 - Works on phone, web and iPad. Landscape uses the side-by-side layout, portrait stacks the numbers and runs the map along the bottom
 - Hairline interface: 1px lines, mono caps labels, one red accent and sharp corners
-- Station search and favorites, remembered between visits
-- Installable on iOS and Android, with adjustable text size and a keep-awake setting
+- Tap the station name to search and pick another station. Favorites are remembered between visits
+- Installable on iOS and Android, with adjustable text size, a keep-awake setting, and brightness and white warmth sliders that dim the whole screen and shift it toward amber for night use
 - Demo mode with a simulated Red Line, so the app works offline and anyone can try it without an API key
 - Polls only while the tab is visible, keeps the last good data on screen if the network drops
 
@@ -42,7 +42,10 @@ Browser (React PWA)  ->  /api/arrivals, /api/positions  ->  Netlify Function  ->
 - `netlify/functions/cta.mts` is a small proxy. The CTA API is http-only with no CORS headers, so a page cannot call it directly. The proxy fixes that, keeps the API key in an environment variable instead of the client bundle, validates input, and sets edge cache headers so many users share one upstream call.
 - `src/lib/api.ts` normalizes the CTA payloads (including quirks like a single result arriving as an object instead of an array).
 - `src/lib/time.ts` converts CTA timestamps, which are Chicago local time with no zone, into real epochs, so countdowns are right on a device in any time zone.
-- `src/lib/line.ts` maps train latitudes onto the station index, works out the lit range of the map, the next arrivals per direction and the dock lane positions. It is pure and tested.
+- `src/lib/line.ts` maps train latitudes onto the station index and works out the lit stretch of the map, label spacing and the next arrivals per direction. It is pure and tested.
+- `src/lib/shape.ts` turns station coordinates into the track drawing: the whole line fitted into a box (the sideways bend is stretched up to 1.7x so it shows), or a true-scale window around one station for dock mode. It also answers where a point on the track is and which station a tap is nearest.
+- `src/lib/glide.ts` and `src/hooks/useGlide.ts` turn the 12-second position polls into smooth travel: each run keeps a smoothed speed, aims at where it should be by the next poll, never runs past the next station or backward, and jumps only when a train really teleports (a direction change or a gap of several stations).
+- `src/lib/dock.ts` places the dock's dots from arrival times (about 0.7 km a minute), fading them in at the edge of the window and out just after they pass the station.
 - `src/lib/mock.ts` is a deterministic simulation where arrival predictions and train positions always agree.
 - `src/hooks/usePolling.ts` handles polling, abort on change, tab visibility and stale data.
 
@@ -87,6 +90,8 @@ Get a free key at https://www.transitchicago.com/developers/traintrackerapply/
 - Bus tracking for the Red Line connections
 
 ## Map backdrop data
+
+The board's map on this branch draws only the track itself, so the backdrop below and `scripts/build-network.py` and `scripts/build-roads.py` are not used by the screen right now. The data and scripts are kept in case the backdrop returns.
 
 The dim lines behind the Red Line are the rest of the L, generated by `scripts/build-network.py` from CTA station entrances published CC0 by Chicago Cityscape (`ChicagoCityscape/tod-data`). Stations on each line are joined by a minimum spanning tree, so the backdrop is an approximation of the track, not surveyed geometry. Swap in the City of Chicago "CTA - 'L' (Rail) Lines" dataset later for true shapes.
 

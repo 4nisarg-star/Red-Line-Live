@@ -4,12 +4,10 @@ import {
   LAST,
   clampIndex,
   fractionalIndex,
-  labelStep,
-  lanePosition,
+  spreadLabels,
   laneTimes,
-  litRange,
+  litSpan,
   liveArrivals,
-  showLabel,
   trainMarks,
 } from './line';
 import type { Arrival, Train } from './types';
@@ -61,16 +59,18 @@ describe('trainMarks', () => {
   });
 });
 
-describe('litRange', () => {
+describe('litSpan', () => {
   it('is a short mark while idle and a wider stretch while the zoom is open', () => {
-    expect(litRange(10, true).size).toBeGreaterThan(litRange(10, false).size);
+    const idle = litSpan(10, false);
+    const open = litSpan(10, true);
+    expect(open.to - open.from).toBeGreaterThan(idle.to - idle.from);
   });
 
-  it('stays inside the line at both ends', () => {
-    const top = litRange(0, true);
-    const bottom = litRange(LAST, true);
-    expect(top.start).toBe(0);
-    expect(bottom.start + bottom.size).toBeCloseTo(100, 6);
+  it('stays centred on the station and inside the line at both ends', () => {
+    const mid = litSpan(10, true);
+    expect((mid.from + mid.to) / 2).toBeCloseTo(10, 6);
+    expect(litSpan(0, true).from).toBe(0);
+    expect(litSpan(LAST, true).to).toBe(LAST);
   });
 });
 
@@ -111,37 +111,30 @@ describe('liveArrivals and laneTimes', () => {
   });
 });
 
-describe('lanePosition', () => {
-  const now = 0;
-  it('maps time to the station onto a 0 to 1 lane and clamps it', () => {
-    expect(lanePosition(10 * 60000, now)).toBeCloseTo(0.5, 6);
-    expect(lanePosition(-5 * 60000, now)).toBeCloseTo(0.02, 6);
-    expect(lanePosition(90 * 60000, now)).toBeCloseTo(0.98, 6);
-  });
-});
-
-describe('station labels', () => {
-  it('shows every label when there is room and thins them out when there is not', () => {
-    expect(labelStep(700)).toBe(1);
-    expect(labelStep(300)).toBeGreaterThan(1);
-    expect(labelStep(0)).toBe(1);
-  });
-
-  it('always shows the focused and selected stations and clears their neighbours', () => {
-    const step = 3;
-    expect(showLabel(10, step, 10, 4)).toBe(true);
-    expect(showLabel(4, step, 10, 4)).toBe(true);
-    expect(showLabel(11, step, 10, 4)).toBe(false);
-    expect(showLabel(9, step, 10, 4)).toBe(false);
-    expect(showLabel(18, step, 10, 4)).toBe(true);
-    expect(showLabel(19, step, 10, 4)).toBe(false);
-  });
-});
-
 describe('clampIndex', () => {
   it('keeps an index on the line', () => {
     expect(clampIndex(-3)).toBe(0);
     expect(clampIndex(LAST + 4)).toBe(LAST);
     expect(clampIndex(5)).toBe(5);
+  });
+});
+
+describe('spreadLabels', () => {
+  it('leaves well-spaced names level with their stations', () => {
+    expect(spreadLabels([0, 40, 80, 120, 160], 2, 2, 15)).toEqual([0, 40, 80, 120, 160]);
+  });
+
+  it('pushes crowded neighbours apart, outward from the focused station', () => {
+    const out = spreadLabels([100, 107, 114, 121, 128, 135, 142], 3, 3, 15);
+    expect(out[3]).toBe(121);
+    for (let i = 1; i < out.length; i++) expect(out[i] - out[i - 1]).toBeGreaterThanOrEqual(15 - 1e-9);
+    expect(out[2]).toBe(106);
+    expect(out[4]).toBe(136);
+  });
+
+  it('keeps names beyond the reach where their stations are', () => {
+    const out = spreadLabels([0, 5, 10, 15, 20, 25, 30], 3, 1, 15);
+    expect(out[0]).toBe(0);
+    expect(out[6]).toBe(30);
   });
 });

@@ -1,6 +1,7 @@
+import type { CSSProperties } from 'react';
 import type { Station } from '../data/stations';
 import { NORTH_TERMINAL, SOUTH_TERMINAL } from '../data/stations';
-import { laneTimes } from '../lib/line';
+import { laneTimes, type LaneTimes } from '../lib/line';
 import type { Arrival, Direction } from '../lib/types';
 
 interface Props {
@@ -16,23 +17,33 @@ interface Props {
 
 /** The big numbers: minutes to the next train each way, and the two after it in small type. */
 export function Times({ layout, station, arrivals, loading, error, now }: Props) {
+  const lanes = {
+    north: laneTimes(arrivals ?? [], 'north', now),
+    south: laneTimes(arrivals ?? [], 'south', now),
+  };
+  // The numerals are sized to fill their room, so they need to know how many digits they must fit.
+  // Both lanes share it, so the two numbers always come out the same size.
+  const digits = Math.min(
+    3,
+    Math.max(1, ...Object.values(lanes).map((t) => (t.first && t.minutes != null && !t.due ? String(t.minutes).length : 1))),
+  );
   return (
-    <div className="times" data-layout={layout}>
+    <div className="times" data-layout={layout} style={{ '--dg': digits } as CSSProperties}>
       {(['north', 'south'] as const).map((d) => (
-        <Lane key={d} layout={layout} direction={d} station={station} arrivals={arrivals} loading={loading} error={error} now={now} />
+        <Lane key={d} layout={layout} direction={d} t={lanes[d]} station={station} arrivals={arrivals} loading={loading} error={error} />
       ))}
     </div>
   );
 }
 
-interface LaneProps extends Omit<Props, 'layout'> {
+interface LaneProps extends Omit<Props, 'layout' | 'now'> {
   layout: 'cols' | 'rows';
   direction: Direction;
+  t: LaneTimes;
 }
 
-function Lane({ layout, direction, station, arrivals, loading, error, now }: LaneProps) {
+function Lane({ layout, direction, t, station, arrivals, loading, error }: LaneProps) {
   const north = direction === 'north';
-  const t = laneTimes(arrivals ?? [], direction, now);
   const pending = loading && !arrivals;
   const failed = !arrivals ? error : null;
   // Northbound service has nowhere to go from Howard, and southbound has nowhere to go from 95th.
@@ -72,12 +83,13 @@ function Lane({ layout, direction, station, arrivals, loading, error, now }: Lan
   } else {
     showThen = true;
     figure = (
-      <>
-        <span className="num" data-due={t.due} aria-label={t.due ? 'Due now' : `${t.minutes} minutes`}>
+      <span className="fig">
+        {/* Keyed by what it says, so each change slides in instead of swapping. */}
+        <span key={t.due ? 'due' : t.minutes} className="num" data-due={t.due} aria-label={t.due ? 'Due now' : `${t.minutes} minutes`}>
           {t.due ? 'Due' : t.minutes}
         </span>
         {!t.due && <span className="unit">min</span>}
-      </>
+      </span>
     );
   }
 

@@ -3,11 +3,12 @@ import { useCallback, useMemo } from 'react';
 import type { Station } from '../data/stations';
 import { STATIONS, stationIndex } from '../data/stations';
 import { useBrowse } from '../hooks/useBrowse';
+import { useGlide } from '../hooks/useGlide';
 import { useMediaQuery } from '../hooks/useMedia';
 import { liveArrivals, trainMarks } from '../lib/line';
 import type { Arrival, Train } from '../lib/types';
 import { Dock } from './Dock';
-import { GearIcon, SearchIcon, StarIcon } from './Icons';
+import { GearIcon, StarIcon } from './Icons';
 import { LineMap } from './LineMap';
 import { Times } from './Times';
 import { ZoomList } from './ZoomList';
@@ -57,6 +58,7 @@ export function Board({
   const commitStation = useCallback((i: number) => onSelect(STATIONS[i].id), [onSelect]);
   const browse = useBrowse(sel, commitStation);
   const marks = useMemo(() => trainMarks(trains), [trains]);
+  const gliders = useGlide(trains);
   const live = useMemo(() => (arrivals ? liveArrivals(arrivals, now) : null), [arrivals, now]);
   const layout = portrait ? 'rows' : 'cols';
 
@@ -85,25 +87,25 @@ export function Board({
       <div className="eyebrow">{portrait ? 'Red Line' : 'Station'}</div>
       <div className="hdr-actions">
         <button
-          className="ibtn"
+          className="ibtn ghost"
           onClick={onToggleFavorite}
           aria-pressed={isFavorite}
           aria-label={isFavorite ? `Remove ${station.name} from favorites` : `Add ${station.name} to favorites`}
         >
           <StarIcon filled={isFavorite} width={18} height={18} />
         </button>
-        <button className="ibtn" onClick={onOpenPicker} aria-label="Choose station">
-          <SearchIcon width={18} height={18} />
-        </button>
-        <button className="ibtn" onClick={onOpenSettings} aria-label="Settings">
+        <button className="ibtn ghost" onClick={onOpenSettings} aria-label="Settings">
           <GearIcon width={18} height={18} />
         </button>
-        <button className="btn dock-btn" onClick={enterDock} aria-label="Dock mode: keep the screen on">
+        <button className="btn ghost dock-btn" onClick={enterDock} aria-label="Dock mode: keep the screen on">
           Dock
         </button>
       </div>
       <h1 className="name" style={{ '--len': station.name.length } as CSSProperties}>
-        {station.name}
+        {/* With the search button gone, the name is how you reach the full list and your favorites. */}
+        <button className="name-btn" onClick={onOpenPicker} aria-label={`${station.name}. Choose another station.`}>
+          {station.name}
+        </button>
       </h1>
     </div>
   );
@@ -129,7 +131,7 @@ export function Board({
       sel={sel}
       focus={browse.focus}
       open={browse.open}
-      marks={marks}
+      gliders={gliders}
       onOpenAt={browse.openAt}
       onMove={browse.move}
     />

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Board } from './components/Board';
 import { SettingsSheet } from './components/SettingsSheet';
 import { StationPicker } from './components/StationPicker';
 import { StatusPill } from './components/StatusPill';
+import { Tint } from './components/Tint';
 import { DEFAULT_STATION_ID, stationById } from './data/stations';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useNow } from './hooks/useNow';
@@ -15,12 +16,16 @@ const DEFAULT_SETTINGS: Settings = {
   size: 'medium',
   keepAwake: false,
   demo: import.meta.env.VITE_DEFAULT_DEMO === '1',
+  brightness: 1,
+  warmth: 0,
 };
 
 export default function App() {
   const [stationId, setStationId] = useLocalStorage('rl:station', DEFAULT_STATION_ID);
   const [favorites, setFavorites] = useLocalStorage<string[]>('rl:favorites', [DEFAULT_STATION_ID]);
-  const [settings, setSettings] = useLocalStorage<Settings>('rl:settings', DEFAULT_SETTINGS);
+  const [stored, setSettings] = useLocalStorage<Settings>('rl:settings', DEFAULT_SETTINGS);
+  // Settings saved before a option existed don't have it, so fill the gaps from the defaults.
+  const settings = useMemo<Settings>(() => ({ ...DEFAULT_SETTINGS, ...stored }), [stored]);
   const [dock, setDock] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -54,6 +59,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <Tint brightness={settings.brightness} warmth={settings.warmth} />
       <Board
         station={station}
         isFavorite={isFavorite}

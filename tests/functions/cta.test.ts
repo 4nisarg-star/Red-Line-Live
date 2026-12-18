@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import handler from './cta.mts';
+import handler from '../../netlify/functions/cta.mts';
 
 const call = (path: string, method = 'GET') => handler(new Request(`https://example.com${path}`, { method }));
 

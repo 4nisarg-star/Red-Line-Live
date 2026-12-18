@@ -17,16 +17,16 @@ export function StatusPill({ demo, loading, error, hasData, updatedAt, trains, d
 
   if (demo) {
     tone = 'demo';
-    text = 'Demo, simulated trains';
+    text = 'Demo / simulated';
   } else if (error && hasData) {
     tone = 'warn';
-    text = `Offline, last update ${updatedAt ? formatClock(updatedAt) : 'unknown'}`;
+    text = `Offline / last ${updatedAt ? formatClock(updatedAt) : 'unknown'}`;
   } else if (error) {
     tone = 'warn';
     text = error;
   } else if (!loading && updatedAt) {
     tone = 'live';
-    text = `Live ${formatClock(updatedAt)}`;
+    text = `Live / ${formatClock(updatedAt)}`;
   }
 
   return (

@@ -1,4 +1,4 @@
-import { GlassCard } from '@zakisheriff/liquid-glass';
+import type { CSSProperties } from 'react';
 import type { Station } from '../data/stations';
 import { NORTH_TERMINAL, SOUTH_TERMINAL } from '../data/stations';
 import { minutesUntil } from '../lib/time';
@@ -25,24 +25,24 @@ export function ArrivalPanel({ station, arrivals, loading, error, now, open, onT
 
   return (
     <section className="panel" data-open={open} aria-label="Arrivals">
-      <GlassCard padding="0.55rem 1.2rem 1.1rem" radius="30px" intensity={6}>
-      <button className="grabber" onClick={onToggle} aria-expanded={open} aria-label={open ? 'Show fewer trains' : 'Show more trains'}>
-        <span />
-      </button>
-      <div className="cols">
-        {(['north', 'south'] as const).map((d) => (
-          <Column
-            key={d}
-            direction={d}
-            station={station}
-            arrivals={live.filter((a) => a.direction === d)}
-            loading={pending}
-            error={failed}
-            now={now}
-          />
-        ))}
+      <div className="hl-card reveal" style={{ '--d': '90ms' } as CSSProperties}>
+        <div className="cols">
+          {(['north', 'south'] as const).map((d) => (
+            <Column
+              key={d}
+              direction={d}
+              station={station}
+              arrivals={live.filter((a) => a.direction === d)}
+              loading={pending}
+              error={failed}
+              now={now}
+            />
+          ))}
+        </div>
+        <button className="more" onClick={onToggle} aria-expanded={open}>
+          {open ? '\u2212 Fewer trains' : '+ More trains'}
+        </button>
       </div>
-      </GlassCard>
     </section>
   );
 }
@@ -64,8 +64,8 @@ function Column({ direction, station, arrivals, loading, error, now }: ColumnPro
 
   return (
     <div className="col" aria-label={north ? 'Trains toward Howard' : 'Trains toward 95th/Dan Ryan'}>
-      <div className="col-head">
-        <ArrowIcon dir={north ? 'up' : 'down'} width={14} height={14} />
+      <div className="eyebrow col-head">
+        <ArrowIcon dir={north ? 'up' : 'down'} width={13} height={13} />
         <span className="col-title">{north ? 'Howard' : '95th/Dan Ryan'}</span>
       </div>
 

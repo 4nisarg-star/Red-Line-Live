@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
-import { GlassButton, GlassCard } from '@zakisheriff/liquid-glass';
+import type { CSSProperties, ReactNode } from 'react';
 import type { Station } from '../data/stations';
 import { stationById } from '../data/stations';
 import type { MapMode } from './TrackMap';
 import { ExpandIcon, GearIcon, SearchIcon, StarIcon, TargetIcon } from './Icons';
+import { RollText } from './ui/RollText';
 
 interface Props {
   station: Station;
@@ -17,8 +17,6 @@ interface Props {
   onOpenPicker: () => void;
   onOpenSettings: () => void;
 }
-
-const RED = '#ff2d55';
 
 export function Header({
   station,
@@ -34,54 +32,54 @@ export function Header({
 }: Props) {
   return (
     <div className="top">
-      <GlassCard padding="0.8rem 0.9rem 0.8rem 1.2rem" radius="30px" intensity={6}>
-        <div className="topbar-inner">
-          <div className="tb-id">
-            <div className="eyebrow">Red Line</div>
-            <h1 className="station-name">{station.name}</h1>
-            <div className="tb-status">{status}</div>
-          </div>
-          <div className="tb-actions">
-            <GlassButton
-              variant={isFavorite ? 'tinted-filled' : 'glass'}
-              tint={RED}
-              icon={<StarIcon filled={isFavorite} />}
+      <div className="hl-card reveal" style={{ '--d': '0ms' } as CSSProperties}>
+        <div className="hdr-row">
+          <div className="eyebrow">Red Line</div>
+          <div className="hdr-actions">
+            <button
+              className="ibtn"
               onClick={onToggleFavorite}
               aria-pressed={isFavorite}
               aria-label={isFavorite ? `Remove ${station.name} from favorites` : `Add ${station.name} to favorites`}
-            />
-            <GlassButton icon={<SearchIcon />} onClick={onOpenPicker} aria-label="Choose station" />
-            <GlassButton icon={<GearIcon />} onClick={onOpenSettings} aria-label="Settings" />
+            >
+              <StarIcon filled={isFavorite} width={18} height={18} />
+            </button>
+            <button className="ibtn" onClick={onOpenPicker} aria-label="Choose station">
+              <SearchIcon width={18} height={18} />
+            </button>
+            <button className="ibtn" onClick={onOpenSettings} aria-label="Settings">
+              <GearIcon width={18} height={18} />
+            </button>
           </div>
         </div>
-      </GlassCard>
 
-      <div className="chiprow">
-        <nav className="chips" aria-label="Favorite stations">
-          {favorites.map((id) => {
-            const s = stationById.get(id);
-            if (!s) return null;
-            const on = id === station.id;
-            return (
-              <GlassButton
-                key={id}
-                size="sm"
-                variant={on ? 'filled' : 'glass'}
-                tint={RED}
-                aria-current={on ? 'true' : undefined}
-                onClick={() => onSelect(id)}
-              >
-                {s.name}
-              </GlassButton>
-            );
-          })}
-        </nav>
-        <GlassButton
-          size="sm"
-          icon={mode === 'focus' ? <ExpandIcon width={18} height={18} /> : <TargetIcon width={18} height={18} />}
-          onClick={onToggleMode}
-          aria-label={mode === 'focus' ? 'Show the whole city' : `Zoom to ${station.name}`}
-        />
+        <h1 className="station-name" aria-label={station.name}>
+          <RollText key={station.id} text={station.name} />
+        </h1>
+        <div className="hdr-status">{status}</div>
+
+        <div className="hdr-foot">
+          <nav className="chips" aria-label="Favorite stations">
+            {favorites.length === 0 && <span className="status-dim chip-empty">Star a station to pin it here</span>}
+            {favorites.map((id) => {
+              const s = stationById.get(id);
+              if (!s) return null;
+              const on = id === station.id;
+              return (
+                <button key={id} className="chip" aria-current={on ? 'true' : undefined} onClick={() => onSelect(id)}>
+                  {s.name}
+                </button>
+              );
+            })}
+          </nav>
+          <button
+            className="mode-btn"
+            onClick={onToggleMode}
+            aria-label={mode === 'focus' ? 'Show the whole city' : `Zoom to ${station.name}`}
+          >
+            {mode === 'focus' ? <ExpandIcon width={18} height={18} /> : <TargetIcon width={18} height={18} />}
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 # Red Line Live
 
-**Live demo:** https://iridescent-lolly-0d9e03.netlify.app (runs on real CTA data; Settings has a demo mode with a simulated line)
+**Live demo:** https://red-line-live.netlify.app (runs on real CTA data; Settings has a demo mode with a simulated line)
 
 Live Chicago Red Line arrivals and a real-time train map, built as an installable PWA. It started as a single-file Berwyn station tracker and grew into a full app: any station, favorites, a live line map, and a server-side API proxy.
 

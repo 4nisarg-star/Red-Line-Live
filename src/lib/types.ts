@@ -34,4 +34,8 @@ export interface Settings {
   size: TextSize;
   keepAwake: boolean;
   demo: boolean;
+  /** Screen brightness, 0.2 (dimmest) to 1 (full) */
+  brightness: number;
+  /** How far whites are shifted toward amber, 0 (neutral) to 1 (warmest) */
+  warmth: number;
 }

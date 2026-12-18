@@ -213,11 +213,39 @@ h3 {
     color: var(--bg);
   }
 }
-.ibtn.ghost {
+.ibtn.ghost,
+.btn.ghost {
   border-color: transparent;
 }
-.ibtn.ghost:not([aria-pressed='true']) {
+.ibtn.ghost:not([aria-pressed='true']),
+.btn.ghost {
   color: var(--ink-faint);
+}
+/* quiet buttons: no box, no sweep. They sit dim and simply come up when touched. */
+.ibtn.ghost::before,
+.btn.ghost::before {
+  display: none;
+}
+.ibtn.ghost[aria-pressed='true'] {
+  border-color: transparent;
+}
+@media (hover: hover) {
+  .ibtn.ghost:hover,
+  .btn.ghost:hover {
+    color: var(--ink);
+    border-color: transparent;
+  }
+  .ibtn.ghost[aria-pressed='true']:hover {
+    color: var(--accent);
+  }
+}
+.ibtn.ghost:active,
+.btn.ghost:active {
+  color: var(--ink);
+  border-color: transparent;
+}
+.ibtn.ghost[aria-pressed='true']:active {
+  color: var(--accent);
 }
 
 /* ---------- Status ---------- */
@@ -495,6 +523,74 @@ h3 {
 .seg button[aria-checked='true'] {
   background: var(--ink);
   color: var(--bg);
+}
+
+.slider-wrap {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.9rem;
+}
+.slider-val {
+  min-width: 3.2ch;
+  text-align: right;
+  font: 500 0.72rem var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.slider {
+  --p: 50%;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 9.5rem;
+  height: 2rem;
+  background: transparent;
+  cursor: pointer;
+}
+.slider:focus-visible {
+  outline: var(--rule) solid var(--ink-faint);
+  outline-offset: 2px;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 1px;
+  background:
+    linear-gradient(var(--accent), var(--accent)) 0 0 / var(--p) 100% no-repeat,
+    var(--line-strong);
+}
+.slider::-moz-range-track {
+  height: 1px;
+  background: var(--line-strong);
+}
+.slider::-moz-range-progress {
+  height: 1px;
+  background: var(--accent);
+}
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 10px;
+  height: 20px;
+  margin-top: -10px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+}
+.slider::-moz-range-thumb {
+  width: 10px;
+  height: 20px;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+}
+
+/* Screen tint: one layer that multiplies the whole screen by a colour, so brightness and warmth both work
+   on everything at once, the sheets and dock mode included. Black stays black. */
+.tint {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  mix-blend-mode: multiply;
 }
 
 /* roll text (kit): Solari-style letter flip, plays once, slots width-locked */

@@ -1,6 +1,7 @@
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import type { Settings, TextSize } from '../lib/types';
 import { Segmented } from './ui/Segmented';
+import { Slider } from './ui/Slider';
 import { Sheet } from './ui/Sheet';
 import { Switch } from './ui/Switch';
 
@@ -29,6 +30,36 @@ export function SettingsSheet({ open, settings, onChange, onClose }: Props) {
             options={['S', 'M', 'L']}
             value={Math.max(0, SIZES.indexOf(settings.size))}
             onChange={(i) => onChange({ ...settings, size: SIZES[i] })}
+          />
+        </div>
+
+        <div className="setting">
+          <div>
+            <div className="setting-name">Brightness</div>
+            <div className="setting-help">Dims the whole screen.</div>
+          </div>
+          <Slider
+            label="Brightness"
+            min={0.2}
+            max={1}
+            value={settings.brightness}
+            format={(v) => `${Math.round(v * 100)}%`}
+            onChange={(brightness) => onChange({ ...settings, brightness })}
+          />
+        </div>
+
+        <div className="setting">
+          <div>
+            <div className="setting-name">Warmth</div>
+            <div className="setting-help">Shifts white toward amber, easier on the eyes at night.</div>
+          </div>
+          <Slider
+            label="White warmth"
+            min={0}
+            max={1}
+            value={settings.warmth}
+            format={(v) => (v < 0.02 ? 'Off' : `${Math.round(v * 100)}%`)}
+            onChange={(warmth) => onChange({ ...settings, warmth })}
           />
         </div>
 

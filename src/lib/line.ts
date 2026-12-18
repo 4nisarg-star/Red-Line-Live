@@ -40,14 +40,12 @@ export function trainMarks(trains: Train[] | null | undefined): TrainMark[] {
 }
 
 /**
- * The lit stretch of the skinny map, as percentages of its length. It is a short mark while idle
- * and widens to cover the stretch of stations the zoomed view is showing.
+ * The lit stretch of the map, as fractional station indices. It is a short mark while idle and
+ * widens to cover the stretch of stations the zoomed view is showing.
  */
-export function litRange(focus: number, open: boolean): { start: number; size: number } {
+export function litSpan(focus: number, open: boolean): { from: number; to: number } {
   const half = open ? 2.3 : 0.45;
-  const start = Math.max(0, ((focus - half) / LAST) * 100);
-  const end = Math.min(100, ((focus + half) / LAST) * 100);
-  return { start, size: end - start };
+  return { from: Math.max(0, focus - half), to: Math.min(LAST, focus + half) };
 }
 
 /** Drop trains that left more than a minute ago while the next refresh is pending. */
@@ -78,28 +76,20 @@ export function laneTimes(arrivals: Arrival[], direction: Direction, now: number
   };
 }
 
-/** How far ahead the dock display draws approaching trains. */
-export const DOCK_WINDOW_MIN = 20;
-
-/** Position of an approaching train along a dock lane, 0 (at the station) to 1 (a full window away). */
-export function lanePosition(etaMs: number, now: number): number {
-  const f = (etaMs - now) / (DOCK_WINDOW_MIN * 60000);
-  return Math.max(0.02, Math.min(0.98, f));
-}
+/** How many stations either side of the one being browsed keep their name on the map. */
+export const LABEL_REACH = 3;
 
 /**
- * Which station labels fit on the skinny map. With plenty of room every label shows; on a short
- * screen only every nth one does, and the labels next to the highlighted stations give way to them.
+ * Vertical places for the names beside the map. A name sits level with its station, except that the
+ * ones around the station being browsed are pushed apart (outward from it) so they never overlap.
  */
-export function labelStep(heightPx: number, minGapPx = 16): number {
-  if (heightPx <= 0) return 1;
-  const spacing = heightPx / LAST;
-  return Math.max(1, Math.ceil(minGapPx / spacing));
-}
-
-export function showLabel(i: number, step: number, focus: number, sel: number): boolean {
-  if (i === focus || i === sel) return true;
-  if (step <= 1) return true;
-  if (Math.abs(i - focus) < step || Math.abs(i - sel) < step) return false;
-  return i % step === 0;
+export function spreadLabels(ys: number[], focus: number, reach: number, gap: number): number[] {
+  const out = ys.slice();
+  for (let k = 1; k <= reach; k++) {
+    const up = focus - k;
+    const down = focus + k;
+    if (up >= 0) out[up] = Math.min(ys[up], out[up + 1] - gap);
+    if (down < ys.length) out[down] = Math.max(ys[down], out[down - 1] + gap);
+  }
+  return out;
 }

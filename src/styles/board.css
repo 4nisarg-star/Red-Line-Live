@@ -318,10 +318,9 @@
   height: 0;
   display: block;
 }
-@media (prefers-color-scheme: dark) {
-  .comet {
-    --halo-amt: 64%;
-  }
+/* :where keeps this as light as a plain .comet rule, so Dock mode's own halo below still wins */
+:where(:root[data-theme='dark']) .comet {
+  --halo-amt: 64%;
 }
 .dock .comet {
   --halo-amt: 56%;

@@ -30,8 +30,12 @@ export interface Train {
 
 export type TextSize = 'small' | 'medium' | 'large';
 
+/** Follow the device's light or dark setting, or stay light or dark whatever it says. */
+export type Appearance = 'system' | 'light' | 'dark';
+
 export interface Settings {
   size: TextSize;
+  appearance: Appearance;
   keepAwake: boolean;
   demo: boolean;
   /** Screen brightness, 0.2 (dimmest) to 1 (full) */

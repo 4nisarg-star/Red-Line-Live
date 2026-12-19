@@ -1,5 +1,5 @@
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
-import type { Settings, TextSize } from '../lib/types';
+import type { Appearance, Settings, TextSize } from '../lib/types';
 import { Segmented } from './ui/Segmented';
 import { Slider } from './ui/Slider';
 import { Sheet } from './ui/Sheet';
@@ -13,6 +13,7 @@ interface Props {
 }
 
 const SIZES: TextSize[] = ['small', 'medium', 'large'];
+const APPEARANCES: Appearance[] = ['system', 'light', 'dark'];
 
 export function SettingsSheet({ open, settings, onChange, onClose }: Props) {
   const { canInstall, install, standalone, isIOS } = useInstallPrompt();
@@ -22,6 +23,19 @@ export function SettingsSheet({ open, settings, onChange, onClose }: Props) {
       <div className="sheet-body">
         {/* Inset grouped lists, as in the Settings app. */}
         <div className="group">
+          <div className="setting">
+            <div>
+              <div className="setting-name">Appearance</div>
+              <div className="setting-help">Auto follows your device. Dock stays dark.</div>
+            </div>
+            <Segmented
+              label="Appearance"
+              options={['Auto', 'Light', 'Dark']}
+              value={Math.max(0, APPEARANCES.indexOf(settings.appearance))}
+              onChange={(i) => onChange({ ...settings, appearance: APPEARANCES[i] })}
+            />
+          </div>
+
           <div className="setting">
             <div>
               <div className="setting-name">Text size</div>

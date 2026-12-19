@@ -1,5 +1,5 @@
 /* iOS design tokens. Colours are named after the UIKit semantic colours they stand for, each with its light and
-   dark value, so the interface follows the system appearance with no second set of styles.
+   dark value, so the interface follows the system appearance (or the Appearance setting) with no second set of styles.
 
    Values are Apple's iOS 26 system colours, with the iOS 27 separator (opaqueSeparator moved to E7E7E8 light and
    2A2A2C dark). link (007AFF) and systemBlue (0088FF) are deliberately different colours, as on the device.
@@ -84,51 +84,55 @@
   --safe-r: env(safe-area-inset-right, 0px);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #000000;
-    --card: #1c1c1e;
-    --card-2: #2c2c2e;
+/* Dark, when the page is marked data-theme=dark. index.html and src/lib/theme.ts set the mark from the Appearance
+   setting and the device, so a person can force light or dark whichever way the device is set. */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #000000;
+  --card: #1c1c1e;
+  --card-2: #2c2c2e;
 
-    --label: #ffffff;
-    --label-2: rgba(235, 235, 245, 0.6);
-    --label-3: rgba(235, 235, 245, 0.3);
-    --label-4: rgba(235, 235, 245, 0.16);
+  --label: #ffffff;
+  --label-2: rgba(235, 235, 245, 0.6);
+  --label-3: rgba(235, 235, 245, 0.3);
+  --label-4: rgba(235, 235, 245, 0.16);
 
-    --sep: rgba(84, 84, 88, 0.6);
-    --sep-opaque: #2a2a2c;
+  --sep: rgba(84, 84, 88, 0.6);
+  --sep-opaque: #2a2a2c;
 
-    --fill: rgba(120, 120, 128, 0.36);
-    --fill-2: rgba(120, 120, 128, 0.32);
-    --fill-3: rgba(118, 118, 128, 0.24);
-    --fill-4: rgba(116, 116, 128, 0.18);
+  --fill: rgba(120, 120, 128, 0.36);
+  --fill-2: rgba(120, 120, 128, 0.32);
+  --fill-3: rgba(118, 118, 128, 0.24);
+  --fill-4: rgba(116, 116, 128, 0.18);
 
-    --accent: #ff4245;
-    --orange: #ff9230;
-    --orange-ink: #ff9230;
-    --green: #30d158;
-    --yellow: #ffd60a;
-    --blue: #0091ff;
-    --link: #0a84ff;
+  --accent: #ff4245;
+  --orange: #ff9230;
+  --orange-ink: #ff9230;
+  --green: #30d158;
+  --yellow: #ffd60a;
+  --blue: #0091ff;
+  --link: #0a84ff;
 
-    --glass: rgba(118, 118, 128, 0.3);
-    --glass-edge: rgba(255, 255, 255, 0.22);
-    --glass-line: rgba(255, 255, 255, 0.06);
-    --glass-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  --glass: rgba(118, 118, 128, 0.3);
+  --glass-edge: rgba(255, 255, 255, 0.22);
+  --glass-line: rgba(255, 255, 255, 0.06);
+  --glass-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
 
-    --sheet: rgba(28, 28, 30, 0.8);
-    --sheet-card: #2c2c2e;
-    --scrim: rgba(0, 0, 0, 0.5);
+  --sheet: rgba(28, 28, 30, 0.8);
+  --sheet-card: #2c2c2e;
+  --scrim: rgba(0, 0, 0, 0.5);
 
-    --dot-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-    --glow: rgba(255, 66, 69, 0.55);
+  --dot-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --glow: rgba(255, 66, 69, 0.55);
 
-    --bd-water: rgba(235, 235, 245, 0.07);
-    --bd-river: rgba(235, 235, 245, 0.16);
-    --bd-c1: rgba(235, 235, 245, 0.2);
-    --bd-c2: rgba(235, 235, 245, 0.12);
-    --bd-c3: rgba(235, 235, 245, 0.07);
-  }
+  --bd-water: rgba(235, 235, 245, 0.07);
+  --bd-river: rgba(235, 235, 245, 0.16);
+  --bd-c1: rgba(235, 235, 245, 0.2);
+  --bd-c2: rgba(235, 235, 245, 0.12);
+  --bd-c3: rgba(235, 235, 245, 0.07);
 }
 
 /* Dock mode is always dark, whatever the system is set to, so a docked screen can go properly black. */

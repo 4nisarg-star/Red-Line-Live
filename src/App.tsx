@@ -6,14 +6,17 @@ import { StatusPill } from './components/StatusPill';
 import { Tint } from './components/Tint';
 import { DEFAULT_STATION_ID, stationById } from './data/stations';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { useMediaQuery } from './hooks/useMedia';
 import { useNow } from './hooks/useNow';
 import { usePolling } from './hooks/usePolling';
 import { useWakeLock } from './hooks/useWakeLock';
 import { getArrivals, getPositions } from './lib/api';
+import { applyTheme, resolveTheme } from './lib/theme';
 import type { Settings } from './lib/types';
 
 const DEFAULT_SETTINGS: Settings = {
   size: 'medium',
+  appearance: 'system',
   keepAwake: false,
   demo: import.meta.env.VITE_DEFAULT_DEMO === '1',
   brightness: 1,
@@ -53,6 +56,12 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.size = settings.size;
   }, [settings.size]);
+
+  // The page is already themed before first paint (see index.html). This keeps it in step with the setting and,
+  // on Auto, with the device when it switches between light and dark.
+  const systemDark = useMediaQuery('(prefers-color-scheme: dark)');
+  const theme = resolveTheme(settings.appearance, systemDark);
+  useEffect(() => applyTheme(theme), [theme]);
 
   // In dock mode the train feed is paused, so its count would be frozen at whatever it last said.
   const trainFeed = dock ? null : positions.data;

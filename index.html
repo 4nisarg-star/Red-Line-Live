@@ -11,6 +11,29 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Red Line" />
+    <script>
+      /* Themes the page before it first paints, so a forced light or dark never flashes the other one.
+         The same rule as resolveTheme in src/lib/theme.ts, so keep the two in step. */
+      (function () {
+        var a = 'system';
+        var dark = false;
+        try {
+          a = (JSON.parse(localStorage.getItem('rl:settings')) || {}).appearance || 'system';
+        } catch (e) {}
+        try {
+          dark = matchMedia('(prefers-color-scheme: dark)').matches;
+        } catch (e) {}
+        var t = a === 'light' ? 'light' : a === 'dark' ? 'dark' : dark ? 'dark' : 'light';
+        var root = document.documentElement;
+        root.setAttribute('data-theme', t);
+        root.style.colorScheme = t;
+        var metas = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; i < metas.length; i++) {
+          metas[i].setAttribute('content', t === 'dark' ? '#000000' : '#f2f2f7');
+          metas[i].removeAttribute('media');
+        }
+      })();
+    </script>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Red Line Live</title>

@@ -19,7 +19,7 @@ interface Props {
 }
 
 /** Kilometres of track shown each side of the station. At the line's pace that is about seventeen minutes of travel. */
-const HALF_KM = 12;
+export const HALF_KM = 12;
 const LANE = 6;
 const TICK = 4;
 /** The close-up has room for every street tier. */

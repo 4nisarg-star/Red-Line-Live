@@ -8,7 +8,7 @@ import { useSize } from '../hooks/useSize';
 import type { Tier } from '../lib/chicago';
 import { LABEL_REACH, LAST, litSpan, spreadLabels } from '../lib/line';
 import { placeOn } from '../lib/place';
-import { buildShape, type Shape } from '../lib/shape';
+import { buildOverview, type Shape } from '../lib/shape';
 import { spread } from '../lib/spread';
 import { TRAIL_PX, trailPath } from '../lib/trail';
 import { Backdrop } from './Backdrop';
@@ -51,11 +51,8 @@ export function LineMap({ axis, sel, focus, open, fleet, onOpenAt, onMove }: Pro
   const ready = size.w > 0 && size.h > 0;
 
   const shape = useMemo<Shape | null>(() => {
-    if (!ready) return null;
-    return vertical
-      ? buildShape('v', size.w, size.h, { padAlong: 18, padAcross: 24, maxSpread: Math.min(size.w * 0.5, 130) })
-      : buildShape('h', size.w, size.h, { padAlong: 6, padAcross: 8, maxSpread: Math.min(size.h - 16, 64) });
-  }, [ready, vertical, size.w, size.h]);
+    return ready ? buildOverview(axis, size.w, size.h) : null;
+  }, [ready, axis, size.w, size.h]);
 
   const onClick = (e: MouseEvent<HTMLButtonElement>) => {
     // A keyboard "click" has no position, so open on the committed station.

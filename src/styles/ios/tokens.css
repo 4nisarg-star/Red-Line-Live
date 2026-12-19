@@ -135,8 +135,10 @@
   --bd-c3: rgba(235, 235, 245, 0.07);
 }
 
-/* Dock mode is always dark, whatever the system is set to, so a docked screen can go properly black. */
-.dock {
+/* Dock mode is always dark, whatever the system is set to, so a docked screen can go properly black.
+   The camera that flies into it (see DockZoom) is dressed the same, so it already looks right as it lands. */
+.dock,
+.hero {
   color-scheme: dark;
   --bg: #000000;
   --card: #1c1c1e;

@@ -40,6 +40,10 @@ export interface Shape {
   tangent: (f: number) => Pt;
   /** Where a real-world latitude and longitude land on this drawing, for maps drawn behind the track */
   project: (lat: number, lon: number) => Pt;
+  /** Pixels per kilometre along the line */
+  pxPerKm: number;
+  /** Pixels per kilometre across the line, which is the bend and may be stretched or eased */
+  bendPerKm: number;
 }
 
 export interface ShapeBox {
@@ -87,7 +91,15 @@ function smooth(points: Pt[]): Pt[] {
 }
 
 /** Joins the station points with a smooth curve and answers questions about it. */
-function assemble(axis: 'v' | 'h', w: number, h: number, stations: Pt[], project: Shape['project']): Shape {
+function assemble(
+  axis: 'v' | 'h',
+  w: number,
+  h: number,
+  stations: Pt[],
+  project: Shape['project'],
+  pxPerKm: number,
+  bendPerKm: number,
+): Shape {
   const vertical = axis === 'v';
   const curve = smooth(stations);
   const d = 'M' + curve.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L');
@@ -128,6 +140,8 @@ function assemble(axis: 'v' | 'h', w: number, h: number, stations: Pt[], project
       return { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
     },
     project,
+    pxPerKm,
+    bendPerKm,
     nearest(x, y) {
       const v = vertical ? y : x;
       let best = 0;
@@ -161,7 +175,14 @@ export function buildShape(axis: 'v' | 'h', w: number, h: number, box: ShapeBox)
   const stations = km.map((k) => place(axis, acrossLen, box.padAlong + k.along * pxPerKm, k.east * bendPerKm));
   const project = (lat: number, lon: number) =>
     place(axis, acrossLen, box.padAlong + (north - lat) * KM_PER_DEG_LAT * pxPerKm, (lon - lonMid) * KM_PER_DEG_LON * bendPerKm);
-  return assemble(axis, w, h, stations, project);
+  return assemble(axis, w, h, stations, project, pxPerKm, bendPerKm);
+}
+
+/** The whole line as the skinny map draws it: tall on wide screens, sideways on tall ones. */
+export function buildOverview(axis: 'v' | 'h', w: number, h: number): Shape {
+  return axis === 'v'
+    ? buildShape('v', w, h, { padAlong: 18, padAcross: 24, maxSpread: Math.min(w * 0.5, 130) })
+    : buildShape('h', w, h, { padAlong: 6, padAcross: 8, maxSpread: Math.min(h - 16, 64) });
 }
 
 /**
@@ -188,7 +209,7 @@ export function buildWindow(axis: 'v' | 'h', w: number, h: number, center: numbe
       alongLen / 2 + ((north - lat) * KM_PER_DEG_LAT - c.along) * pxPerKm,
       ((lon - lonMid) * KM_PER_DEG_LON - c.east) * bendPerKm,
     );
-  return assemble(axis, w, h, stations, project);
+  return assemble(axis, w, h, stations, project, pxPerKm, bendPerKm);
 }
 
 /** Kilometres along the line (from Howard) of a fractional station index. */

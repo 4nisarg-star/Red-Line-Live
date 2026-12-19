@@ -28,7 +28,7 @@ export function Dock({ layout, station, arrivals, loading, error, now, status, o
     <div className="dock" data-layout={layout}>
       <div className="aod">
         <div className="dock-mapbox">
-          <DockMap axis={layout === 'cols' ? 'v' : 'h'} sel={sel} arrivals={arrivals} now={now} />
+          <DockMap axis={layout === 'cols' ? 'v' : 'h'} sel={sel} arrivals={arrivals} />
         </div>
 
         <div className="dock-main">
@@ -43,7 +43,7 @@ export function Dock({ layout, station, arrivals, loading, error, now, status, o
         </div>
       </div>
 
-      <button className="btn dock-exit" onClick={onExit} aria-label="Exit dock mode">
+      <button className="tb-pill dock-exit" onClick={onExit} aria-label="Exit dock mode">
         Exit
       </button>
     </div>

@@ -20,78 +20,87 @@ export function SettingsSheet({ open, settings, onChange, onClose }: Props) {
   return (
     <Sheet open={open} onClose={onClose} eyebrow="Red Line Live" title="Settings">
       <div className="sheet-body">
-        <div className="setting">
-          <div>
-            <div className="setting-name">Text size</div>
-            <div className="setting-help">Scales the whole board.</div>
+        {/* Inset grouped lists, as in the Settings app. */}
+        <div className="group">
+          <div className="setting">
+            <div>
+              <div className="setting-name">Text size</div>
+              <div className="setting-help">Scales the whole board.</div>
+            </div>
+            <Segmented
+              label="Text size"
+              options={['S', 'M', 'L']}
+              value={Math.max(0, SIZES.indexOf(settings.size))}
+              onChange={(i) => onChange({ ...settings, size: SIZES[i] })}
+            />
           </div>
-          <Segmented
-            label="Text size"
-            options={['S', 'M', 'L']}
-            value={Math.max(0, SIZES.indexOf(settings.size))}
-            onChange={(i) => onChange({ ...settings, size: SIZES[i] })}
-          />
         </div>
 
-        <div className="setting">
-          <div>
-            <div className="setting-name">Brightness</div>
-            <div className="setting-help">Dims the whole screen.</div>
+        <div className="group">
+          <div className="setting stacked">
+            <div>
+              <div className="setting-name">Brightness</div>
+              <div className="setting-help">Dims the whole screen.</div>
+            </div>
+            <Slider
+              label="Brightness"
+              min={0.2}
+              max={1}
+              value={settings.brightness}
+              format={(v) => `${Math.round(v * 100)}%`}
+              onChange={(brightness) => onChange({ ...settings, brightness })}
+            />
           </div>
-          <Slider
-            label="Brightness"
-            min={0.2}
-            max={1}
-            value={settings.brightness}
-            format={(v) => `${Math.round(v * 100)}%`}
-            onChange={(brightness) => onChange({ ...settings, brightness })}
-          />
+
+          <div className="setting stacked">
+            <div>
+              <div className="setting-name">Warmth</div>
+              <div className="setting-help">Shifts white toward amber, easier on the eyes at night.</div>
+            </div>
+            <Slider
+              label="White warmth"
+              min={0}
+              max={1}
+              value={settings.warmth}
+              format={(v) => (v < 0.02 ? 'Off' : `${Math.round(v * 100)}%`)}
+              onChange={(warmth) => onChange({ ...settings, warmth })}
+            />
+          </div>
         </div>
 
-        <div className="setting">
-          <div>
-            <div className="setting-name">Warmth</div>
-            <div className="setting-help">Shifts white toward amber, easier on the eyes at night.</div>
+        <div className="group">
+          <div className="setting">
+            <div>
+              <div className="setting-name">Keep screen awake</div>
+              <div className="setting-help">Good for a dock or desk display.</div>
+            </div>
+            <Switch label="Keep screen awake" checked={settings.keepAwake} onChange={(v) => onChange({ ...settings, keepAwake: v })} />
           </div>
-          <Slider
-            label="White warmth"
-            min={0}
-            max={1}
-            value={settings.warmth}
-            format={(v) => (v < 0.02 ? 'Off' : `${Math.round(v * 100)}%`)}
-            onChange={(warmth) => onChange({ ...settings, warmth })}
-          />
-        </div>
 
-        <div className="setting">
-          <div>
-            <div className="setting-name">Keep screen awake</div>
-            <div className="setting-help">Good for a dock or desk display.</div>
+          <div className="setting">
+            <div>
+              <div className="setting-name">Demo data</div>
+              <div className="setting-help">Simulated trains, useful offline or for trying the app.</div>
+            </div>
+            <Switch label="Demo data" checked={settings.demo} onChange={(v) => onChange({ ...settings, demo: v })} />
           </div>
-          <Switch label="Keep screen awake" checked={settings.keepAwake} onChange={(v) => onChange({ ...settings, keepAwake: v })} />
-        </div>
-
-        <div className="setting">
-          <div>
-            <div className="setting-name">Demo data</div>
-            <div className="setting-help">Simulated trains, useful offline or for trying the app.</div>
-          </div>
-          <Switch label="Demo data" checked={settings.demo} onChange={(v) => onChange({ ...settings, demo: v })} />
         </div>
 
         {!standalone && (canInstall || isIOS) && (
-          <div className="setting">
-            <div>
-              <div className="setting-name">Install app</div>
-              <div className="setting-help">
-                {canInstall ? 'Add Red Line Live to your home screen.' : 'In Safari, tap Share, then Add to Home Screen.'}
+          <div className="group">
+            <div className="setting">
+              <div>
+                <div className="setting-name">Install app</div>
+                <div className="setting-help">
+                  {canInstall ? 'Add Red Line Live to your home screen.' : 'In Safari, tap Share, then Add to Home Screen.'}
+                </div>
               </div>
+              {canInstall && (
+                <button className="btn solid" onClick={install}>
+                  Install
+                </button>
+              )}
             </div>
-            {canInstall && (
-              <button className="btn solid" onClick={install}>
-                Install
-              </button>
-            )}
           </div>
         )}
 

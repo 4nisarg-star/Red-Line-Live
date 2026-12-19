@@ -6,7 +6,7 @@ const base = (props: SVGProps<SVGSVGElement>) => ({
   viewBox: '0 0 24 24',
   fill: 'none',
   stroke: 'currentColor',
-  strokeWidth: 1.5,
+  strokeWidth: 1.75,
   strokeLinecap: 'round' as const,
   strokeLinejoin: 'round' as const,
   'aria-hidden': true,
@@ -34,7 +34,7 @@ export const GearIcon = (p: SVGProps<SVGSVGElement>) => (
 );
 
 export const CloseIcon = (p: SVGProps<SVGSVGElement>) => (
-  <svg {...base(p)}>
+  <svg {...base({ strokeWidth: 2.2, ...p })}>
     <path d="M6 6l12 12M18 6L6 18" />
   </svg>
 );
@@ -78,5 +78,17 @@ export const TargetIcon = (p: SVGProps<SVGSVGElement>) => (
     <circle cx="12" cy="12" r="6.5" />
     <circle cx="12" cy="12" r="1.6" fill="currentColor" />
     <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+  </svg>
+);
+
+export const ChevronDownIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M6 9.5l6 6 6-6" />
+  </svg>
+);
+
+export const CheckIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base({ strokeWidth: 2.6, ...p })}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
   </svg>
 );

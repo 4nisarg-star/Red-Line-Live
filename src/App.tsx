@@ -41,7 +41,6 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.size = settings.size;
-    document.documentElement.dataset.theme = 'ink';
   }, [settings.size]);
 
   const delayedCount = (positions.data ?? []).filter((t) => t.delayed).length;

@@ -1,14 +1,18 @@
+import type { MotionStyle } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import type { CSSProperties } from 'react';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { STATIONS } from '../data/stations';
-import type { TrainMark } from '../lib/line';
+import type { Runner } from '../hooks/useFleet';
+import { Comet } from './Comet';
 
 interface Props {
   axis: 'v' | 'h';
   open: boolean;
   focus: number;
   sel: number;
-  marks: TrainMark[];
+  /** The running trains, drawn between the stations they are between */
+  fleet: Runner[];
   /** A station was tapped: show it */
   onPick: (index: number) => void;
   /** The list was scrolled so another station is now centred */
@@ -22,7 +26,7 @@ interface Props {
  * IntersectionObserver watching a thin band through the middle of the list reports which station
  * is centred, so the lit stretch of the skinny map follows along without any scroll maths.
  */
-export function ZoomList({ axis, open, focus, sel, marks, onPick, onBrowse, onActivity }: Props) {
+export function ZoomList({ axis, open, focus, sel, fleet, onPick, onBrowse, onActivity }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const horizontal = axis === 'h';
 
@@ -90,16 +94,6 @@ export function ZoomList({ axis, open, focus, sel, marks, onPick, onBrowse, onAc
 
   useEffect(() => () => clearTimeout(settleTimer.current), []);
 
-  // Trains drawn on the row of the station they are nearest to, offset by how far past it they are.
-  const trainsAt = useMemo(() => {
-    const by = new Map<number, TrainMark[]>();
-    for (const m of marks) {
-      const i = Math.round(m.at);
-      by.set(i, [...(by.get(i) ?? []), m]);
-    }
-    return by;
-  }, [marks]);
-
   return (
     <>
       <div
@@ -128,19 +122,38 @@ export function ZoomList({ axis, open, focus, sel, marks, onPick, onBrowse, onAc
               <span className="zoom-tick" />
               <span className="zoom-name">{s.name}</span>
               {i === sel && <span className="zoom-tag">Showing</span>}
-              {(trainsAt.get(i) ?? []).map((m) => (
-                <span
-                  key={m.run}
-                  className="zoom-train"
-                  data-dir={m.direction}
-                  data-delayed={m.delayed}
-                  style={{ '--off': m.at - i } as CSSProperties}
-                />
-              ))}
             </button>
           );
         })}
         <div className="zoom-pad" />
+
+        {/* One layer of trains over all the rows, so a train can pass from one station's row to the next. */}
+        <AnimatePresence initial={false}>
+          {open &&
+            fleet.map((r) => (
+              <m.span
+                key={r.run}
+                className="zoom-train"
+                data-dir={r.direction}
+                data-delayed={r.delayed}
+                style={{ '--at': r.pos } as MotionStyle}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.3 }}
+              >
+                <m.span
+                  className="zoom-pop"
+                  initial={{ scale: 0.3 }}
+                  animate={{ scale: 1 }}
+                  exit={{ scale: 0.5 }}
+                  transition={{ type: 'spring', stiffness: 380, damping: 17 }}
+                >
+                  <Comet seed={r.run} />
+                </m.span>
+              </m.span>
+            ))}
+        </AnimatePresence>
       </div>
       <span className="zoom-marker" />
     </>

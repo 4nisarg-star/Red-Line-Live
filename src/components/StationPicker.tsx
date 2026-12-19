@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { STATIONS, stationById } from '../data/stations';
-import { CloseIcon, StarIcon } from './Icons';
+import { CheckIcon, CloseIcon, SearchIcon, StarIcon } from './Icons';
 import { Sheet } from './ui/Sheet';
 
 interface Props {
@@ -29,6 +29,7 @@ export function StationPicker({ open, selectedId, favorites, onSelect, onToggleF
     <Sheet open={open} onClose={onClose} eyebrow="Howard to 95th" title="Choose a station" tall>
       <div className="sheet-field">
         <div className="field">
+          <SearchIcon className="field-icon" width={18} height={18} />
           <input
             type="search"
             placeholder="Search Red Line stations"
@@ -51,7 +52,7 @@ export function StationPicker({ open, selectedId, favorites, onSelect, onToggleF
       <div className="sheet-body">
         {favs.length > 0 && (
           <>
-            <div className="eyebrow list-label">Favorites</div>
+            <div className="list-label">Favorites</div>
             <ul className="stn-list">
               {favs.map((s) => (
                 <Item key={`f-${s.id}`} id={s.id} name={s.name} selected={s.id === selectedId} fav onPick={pick} onFav={onToggleFavorite} />
@@ -59,7 +60,7 @@ export function StationPicker({ open, selectedId, favorites, onSelect, onToggleF
             </ul>
           </>
         )}
-        <div className="eyebrow list-label">{q ? 'Results' : 'All stations'}</div>
+        <div className="list-label">{q ? 'Results' : 'All stations'}</div>
         {filtered.length === 0 ? (
           <div className="empty-sub">No station matches "{query}".</div>
         ) : (
@@ -95,16 +96,16 @@ function Item({ id, name, selected, fav, onPick, onFav }: ItemProps) {
   return (
     <li className={`stn-item${selected ? ' is-selected' : ''}`}>
       <button className="stn-pick" onClick={() => onPick(id)}>
-        <span className="stn-pip" />
+        <CheckIcon className="stn-check" width={18} height={18} aria-hidden />
         <span>{name}</span>
       </button>
       <button
-        className="ibtn ghost"
+        className="ibtn"
         onClick={() => onFav(id)}
         aria-pressed={fav}
         aria-label={fav ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
       >
-        <StarIcon filled={fav} width={17} height={17} />
+        <StarIcon filled={fav} width={20} height={20} />
       </button>
     </li>
   );

@@ -36,6 +36,10 @@ export interface Shape {
   arc: (f: number) => number;
   /** The station index nearest a point, measured along the line */
   nearest: (x: number, y: number) => number;
+  /** Unit direction of the track at a fractional station index, pointing from Howard toward 95th */
+  tangent: (f: number) => Pt;
+  /** Where a real-world latitude and longitude land on this drawing, for maps drawn behind the track */
+  project: (lat: number, lon: number) => Pt;
 }
 
 export interface ShapeBox {
@@ -83,7 +87,7 @@ function smooth(points: Pt[]): Pt[] {
 }
 
 /** Joins the station points with a smooth curve and answers questions about it. */
-function assemble(axis: 'v' | 'h', w: number, h: number, stations: Pt[]): Shape {
+function assemble(axis: 'v' | 'h', w: number, h: number, stations: Pt[], project: Shape['project']): Shape {
   const vertical = axis === 'v';
   const curve = smooth(stations);
   const d = 'M' + curve.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L');
@@ -98,22 +102,32 @@ function assemble(axis: 'v' | 'h', w: number, h: number, stations: Pt[]): Shape 
     return { i, t: s - i };
   };
 
+  const pointAt = (f: number): Pt => {
+    const { i, t } = sample(f);
+    const a = curve[i];
+    const b = curve[i + 1];
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+  };
+
   return {
     axis,
     w,
     h,
     stations,
     d,
-    at(f) {
-      const { i, t } = sample(f);
-      const a = curve[i];
-      const b = curve[i + 1];
-      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-    },
+    at: pointAt,
     arc(f) {
       const { i, t } = sample(f);
       return (cum[i] + (cum[i + 1] - cum[i]) * t) / total;
     },
+    tangent(f) {
+      // Look a little way either side, so the heading turns smoothly instead of in steps at each curve sample.
+      const a = pointAt(clampIndex(f - 0.06));
+      const b = pointAt(clampIndex(f + 0.06));
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      return { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+    },
+    project,
     nearest(x, y) {
       const v = vertical ? y : x;
       let best = 0;
@@ -145,7 +159,9 @@ export function buildShape(axis: 'v' | 'h', w: number, h: number, box: ShapeBox)
   const bendPerKm = Math.min(pxPerKm * MAX_STRETCH, room / BEND_KM);
 
   const stations = km.map((k) => place(axis, acrossLen, box.padAlong + k.along * pxPerKm, k.east * bendPerKm));
-  return assemble(axis, w, h, stations);
+  const project = (lat: number, lon: number) =>
+    place(axis, acrossLen, box.padAlong + (north - lat) * KM_PER_DEG_LAT * pxPerKm, (lon - lonMid) * KM_PER_DEG_LON * bendPerKm);
+  return assemble(axis, w, h, stations, project);
 }
 
 /**
@@ -165,7 +181,14 @@ export function buildWindow(axis: 'v' | 'h', w: number, h: number, center: numbe
   const bendPerKm = Math.min(pxPerKm, Math.max(0, acrossLen / 2 - 18) / deviation);
 
   const stations = km.map((k) => place(axis, acrossLen, alongLen / 2 + (k.along - c.along) * pxPerKm, (k.east - c.east) * bendPerKm));
-  return assemble(axis, w, h, stations);
+  const project = (lat: number, lon: number) =>
+    place(
+      axis,
+      acrossLen,
+      alongLen / 2 + ((north - lat) * KM_PER_DEG_LAT - c.along) * pxPerKm,
+      ((lon - lonMid) * KM_PER_DEG_LON - c.east) * bendPerKm,
+    );
+  return assemble(axis, w, h, stations, project);
 }
 
 /** Kilometres along the line (from Howard) of a fractional station index. */

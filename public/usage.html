@@ -49,6 +49,8 @@
   .bar.full > i { background: var(--accent); }
   .split { display: flex; gap: 16px; flex-wrap: wrap; color: var(--label-2); font-size: 14px; font-variant-numeric: tabular-nums; }
   .split b { color: var(--label); font-weight: 600; }
+  .held { margin: 12px 0 0; font-size: 14px; color: var(--label-2); }
+  .held.paused { color: var(--amber); }
   .hours { display: flex; align-items: flex-end; gap: 3px; height: 96px; }
   .hours i { flex: 1; min-height: 2px; background: var(--fill); border-radius: 3px 3px 1px 1px; }
   .hours i.has { background: var(--accent); opacity: 0.85; }
@@ -90,6 +92,7 @@
       <div class="big"><span id="total"></span> <small id="of"></small></div>
       <div class="bar" id="bar"><i id="fill"></i></div>
       <div class="split" id="split"></div>
+      <p class="held" id="held" hidden></p>
     </section>
 
     <section class="card" aria-labelledby="h-hours">
@@ -159,6 +162,17 @@
       s.appendChild(el('b', null, fmt(p[1])));
       split.appendChild(s);
     });
+
+    // The shares: every station is guaranteed the same calls, positions have their own, and the rest is a shared pool.
+    var held = $('held');
+    var sh = d.shares;
+    held.hidden = !sh;
+    if (sh) {
+      held.textContent = 'Every station is guaranteed ' + fmt(sh.stationCalls) + ' calls a day, and positions ' + fmt(sh.positionsCalls) +
+        ' (' + fmt(sh.positionsUsed) + ' used). The shared pool for everything past that has ' + fmt(sh.poolLeft) + ' left. One station is capped at ' +
+        fmt(sh.stationCap) + ' a day.' + (sh.poolSpent ? ' The pool ran out today, so a station past its share is paused.' : '');
+      held.className = 'held' + (sh.poolSpent ? ' paused' : '');
+    }
 
     var hours = $('hours');
     hours.textContent = '';

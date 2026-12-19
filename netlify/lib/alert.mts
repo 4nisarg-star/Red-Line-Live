@@ -18,6 +18,15 @@ export function budgetMessage(level: number, used: number, budget: number): { ti
   return { title: 'Red Line Live: half the budget used', body: base };
 }
 
+/** Sent once a day, when the shared pool runs out and stations that have used their own guaranteed share are turned away. */
+export function pausedMessage(used: number, budget: number, stationCalls: number): { title: string; body: string } {
+  const counts = `${used.toLocaleString('en-US')} of ${budget.toLocaleString('en-US')}`;
+  return {
+    title: 'Red Line Live: shared pool spent',
+    body: `${counts} calls used today. Every station keeps its own guaranteed ${stationCalls.toLocaleString('en-US')} calls and the train positions keep theirs, but a station past its share is paused until midnight in Chicago. Look at the usage page for which stations were being hit.`,
+  };
+}
+
 export async function notify(
   title: string,
   body: string,

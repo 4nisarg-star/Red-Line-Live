@@ -24,6 +24,7 @@ describe('CTA proxy function', () => {
     vi.restoreAllMocks();
     delete process.env.CTA_API_KEY;
     delete process.env.CTA_DAILY_BUDGET;
+    delete process.env.CTA_STATION_CAP;
     delete process.env.USAGE_TOKEN;
     delete process.env.ALERT_WEBHOOK_URL;
   });
@@ -191,6 +192,103 @@ describe('CTA proxy function', () => {
         await call('/api/positions');
         await call('/api/positions');
         expect(fetchMock).toHaveBeenCalledTimes(2); // only the two CTA calls
+      });
+    });
+
+    describe('guaranteed shares', () => {
+      // A budget of 1000 gives each of the 33 stations 9 guaranteed calls, the positions 200, and the rest is a shared pool.
+      const hook = 'https://ntfy.sh/a-long-random-topic';
+      const howard = '/api/arrivals?mapid=40900';
+      const berwyn = '/api/arrivals?mapid=40340';
+      const roosevelt = '/api/arrivals?mapid=41400';
+      const statuses = async (path: string, n: number) => {
+        const out: number[] = [];
+        for (let i = 0; i < n; i++) out.push((await call(path)).status);
+        return out;
+      };
+
+      it('lets one busy station run out without taking the others down with it', async () => {
+        process.env.CTA_DAILY_BUDGET = '1000';
+        const fetchMock = upstreamOk();
+        vi.stubGlobal('fetch', fetchMock);
+
+        // Howard: 9 guaranteed calls plus everything the pool can give, then it is turned away.
+        const run = await statuses(howard, 520);
+        expect(run.filter((s) => s === 200)).toHaveLength(512);
+        const paused = await call(howard);
+        expect(paused.status).toBe(503);
+        expect((await paused.json()).error).toContain('this station');
+        expect(paused.headers.get('retry-after')).toBe('600');
+        expect(paused.headers.get('netlify-cdn-cache-control')).toContain('s-maxage=300');
+
+        // Every other station still has its own 9 calls, and the positions feed its 200.
+        expect(await statuses(roosevelt, 9)).toEqual(Array(9).fill(200));
+        expect(await statuses('/api/positions', 5)).toEqual(Array(5).fill(200));
+        // Past its 9, a station is in the pool, which is spent.
+        expect((await call(roosevelt)).status).toBe(503);
+      });
+
+      it('gives Berwyn no more and no less than any other station', async () => {
+        process.env.CTA_DAILY_BUDGET = '1000';
+        vi.stubGlobal('fetch', upstreamOk());
+        const served = async (path: string) => {
+          mem().clear();
+          return (await statuses(path, 530)).filter((s) => s === 200).length;
+        };
+        const forBerwyn = await served(berwyn);
+        expect(forBerwyn).toBe(512);
+        expect(await served(howard)).toBe(forBerwyn);
+        expect(await served(roosevelt)).toBe(forBerwyn);
+      });
+
+      it('caps every station alike, with no exceptions', async () => {
+        process.env.CTA_STATION_CAP = '2';
+        vi.stubGlobal('fetch', upstreamOk());
+        for (const path of [berwyn, howard]) expect(await statuses(path, 3)).toEqual([200, 200, 503]);
+        expect((await call(roosevelt)).status).toBe(200); // another station is not affected
+      });
+
+      it('sends one note when the shared pool runs out, however many calls are turned away', async () => {
+        process.env.CTA_DAILY_BUDGET = '1000';
+        process.env.ALERT_WEBHOOK_URL = hook;
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const fetchMock = upstreamOk();
+        vi.stubGlobal('fetch', fetchMock);
+        await statuses(howard, 520); // 8 of these are turned away
+
+        const notes = fetchMock.mock.calls
+          .filter(([u]) => String(u).startsWith('https://ntfy.sh/'))
+          .map(([, init]) => String((init as RequestInit).body));
+        const spent = notes.filter((n) => n.includes('guaranteed') && n.includes('paused until midnight'));
+        expect(spent).toHaveLength(1);
+        expect(spent[0]).toContain('9 calls');
+        expect(spent[0]).not.toContain('test-key');
+        expect(spent[0]).not.toContain('a-long-random-topic');
+      });
+
+      it('shows the shares on the usage page data', async () => {
+        process.env.USAGE_TOKEN = 's3cret';
+        process.env.CTA_DAILY_BUDGET = '1000';
+        vi.stubGlobal('fetch', upstreamOk());
+        await call('/api/positions');
+        await call(berwyn);
+        const owner = { headers: { authorization: 'Bearer s3cret' } };
+        let body = await (await call('/api/usage', owner)).json();
+        expect(body.shares).toEqual({
+          stationCalls: 9,
+          positionsCalls: 200,
+          positionsUsed: 1,
+          stationCap: 4320,
+          held: 199 + (33 * 9 - 1), // what positions and the stations haven't used of their shares
+          poolLeft: 1000 - 2 - (199 + 296),
+          poolSpent: false,
+        });
+
+        await statuses(howard, 520);
+        body = await (await call('/api/usage', owner)).json();
+        expect(body.shares.poolSpent).toBe(true);
+        expect(body.shares.poolLeft).toBe(0);
+        expect(body.refused).toBe(8);
       });
     });
 

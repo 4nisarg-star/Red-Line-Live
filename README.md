@@ -23,7 +23,7 @@ The rebuild fixed the main weaknesses of v0: the key no longer lives in the brow
 ## Features
 
 - Arrivals for any of the 33 Red Line stations, split by direction, with a live countdown and Approaching, Delayed and Scheduled flags
-- Skinny map of the whole line on the left (or along the bottom on tall screens), drawn in the real shape of the track from station coordinates. A faint grey map of Chicago (lake, river, expressways and streets) sits under the track. Every running train is a small glowing red dot with a slowly breathing halo and a hairline tail that runs back along the track in its own lane, like a flight tracker. Each direction has its own lane, so the two never sit on top of each other, and dots that crowd each other are eased apart. Delayed trains are amber
+- Skinny map of the whole line on the left (or along the bottom on tall screens), drawn in the real shape of the track from station coordinates. A faint grey map of Chicago (lake, river, expressways and streets) sits under the track. Every running train is a small glowing red dot with a slowly breathing halo and a hairline tail that runs back along the track in its own lane, like a flight tracker. Each direction has its own lane, so the two never sit on top of each other, and dots that crowd each other are eased apart. Delayed trains are amber. The station you are tracking is a thin, dim red outline around the track with a slow radar ring spreading out from it now and then, the same ring Dock mode uses
 - Station names stay hidden on the map until you start browsing. Tap or scroll the map and a zoomed list pops up. Scrolling it moves the lit stretch of the map and reveals the names nearby, tapping a station commits it, and after about 2.5 seconds idle it folds back to the map and the numbers
 - Large side-by-side countdowns for north and south that grow to fill all the space left by the station name and menu, with the two following trains in small type underneath, and the time of the last update. The size animates smoothly when the number of digits changes
 - Dock mode: a dim, always-on style screen. A quiet close-up of the track around your station shows the next two trains each way drifting in as the same dots over a close-up of the city, with a slow pulse ring at the station, like watching trains from a plane. Markers are placed from the arrival times, so each one reaches the station as its number reaches zero. It keeps the screen awake and drifts slowly to avoid burn-in
@@ -41,7 +41,7 @@ Browser (React PWA)  ->  /api/arrivals, /api/positions  ->  Netlify Function  ->
 ```
 
 - `netlify/functions/cta.mts` is a small proxy. The CTA API is http-only with no CORS headers, so a page cannot call it directly. The proxy fixes that, keeps the API key in an environment variable instead of the client bundle, validates input, and sets edge cache headers so many users share one upstream call. See [Protecting the CTA key](#protecting-the-cta-key) for how its usage is capped.
-- `netlify/lib/budget.mts` counts the calls that really reach CTA, by day, hour and station, in Netlify Blobs. `netlify/lib/alert.mts` sends the budget alerts, and `public/usage.html` is the owner's page for reading the counts.
+- `netlify/lib/budget.mts` counts the calls that really reach CTA, by day, hour and station, in Netlify Blobs, and shares part of the day's budget out in advance: the same guaranteed calls for every station, and some for the train positions. `netlify/lib/alert.mts` sends the budget alerts, and `public/usage.html` is the owner's page for reading the counts.
 - `src/lib/api.ts` normalizes the CTA payloads (including quirks like a single result arriving as an object instead of an array).
 - `src/lib/time.ts` converts CTA timestamps, which are Chicago local time with no zone, into real epochs, so countdowns are right on a device in any time zone.
 - `src/lib/line.ts` maps train latitudes onto the station index and works out the lit stretch of the map, label spacing and the next arrivals per direction. It is pure and tested.
@@ -87,6 +87,8 @@ CTA caps calls per key per day. Its pages say 100,000 in one place and 50,000 in
 | Whitelist | Arrivals accept only the 33 real station ids, and no other query parameter is accepted, so the set of distinct upstream requests is small and fixed |
 | Shared cache | A response is cached at the Netlify edge for 10 seconds, so any number of viewers of a station share one CTA call. `Netlify-Vary: query=mapid` keeps extra URL parameters from skipping the cache |
 | Daily budget | Each cache miss is counted. At 80% of `CTA_DAILY_BUDGET` the cache lifetime is stretched four times, and at 100% the function stops calling CTA and answers 503 with a `Retry-After` until the next day in Chicago |
+| Equal shares | The budget is shared out in advance. Every station is guaranteed the same number of calls a day (363 of the default 40,000, about an hour of the live screen), the train positions are guaranteed 8,000, and the remaining 20,000 or so are a pool, first come first served. A few busy stations can't leave the rest with nothing, and no station is favoured. See [How the shares work](#how-the-shares-work) |
+| Station cap | No single station may use more than 4,320 calls a day, which is twelve hours of the live screen. A station over its cap answers 503 until the next day while the others carry on |
 | Rate limit | Netlify limits each IP to 120 requests a minute on the API paths (`config.rateLimit` in `cta.mts`). A normal client uses about 12 |
 | Polite clients | The live screen polls every 10 seconds. Dock mode skips the train feed, which it never draws, and polls arrivals every 30 seconds. Every poll is jittered, doubles its wait after a failure up to five minutes, honours `Retry-After`, and pauses while the tab is hidden |
 
@@ -95,16 +97,30 @@ Settings, all optional, under Site configuration, Environment variables. Redeplo
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `CTA_DAILY_BUDGET` | `40000` | Calls a day before live data pauses. The default is 80% of the lower of CTA's two published limits. Raise it once you know your key's limit, and leave room for anything else that uses the same key |
+| `CTA_STATION_CAP` | `4320` | Most calls any one station may use in a day. The same for every station |
 | `USAGE_TOKEN` | unset | Turns on the usage page and `GET /api/usage`. Use a long random string, for example the output of `openssl rand -hex 24` |
-| `ALERT_WEBHOOK_URL` | unset | Where to send a note when the day's calls pass 50%, 80% and 100% of the budget. Marking it as a secret value in Netlify is a good idea, since the address is the password |
+| `ALERT_WEBHOOK_URL` | unset | Where to send a note when the day's calls pass 50%, 80% and 100% of the budget, and when the shared pool runs out. Marking it as a secret value in Netlify is a good idea, since the address is the password |
 
 ### Watching usage
 
 Everything here counts calls that reached CTA, not page views, because a cached copy never runs the function.
 
-- **Usage page.** With `USAGE_TOKEN` set, open `/usage.html` on the site and paste the token. It shows today's total against the budget, calls by hour (Chicago time), the busiest stations, and the last 14 days, including how many calls were refused after a budget ran out. The token is sent in a header to this site only and kept just for the tab's session. Tap Forget token to clear it.
+- **Usage page.** With `USAGE_TOKEN` set, open `/usage.html` on the site and paste the token. It shows today's total against the budget, calls by hour (Chicago time), the busiest stations, and the last 14 days, including how many calls were refused after a budget ran out. A line under the total shows the guaranteed shares, how much of the shared pool is left, and turns amber once the pool has run out. The token is sent in a header to this site only and kept just for the tab's session. Tap Forget token to clear it.
 - **Command line.** `curl -H "Authorization: Bearer $USAGE_TOKEN" "https://red-line-live.netlify.app/api/usage?days=30"` returns the same data as JSON. `days` goes from 1 to 60.
-- **Alerts.** Each level (50, 80 and 100%) sends one note per day, from the single call that crosses it. The address can be [ntfy](https://ntfy.sh) (`https://ntfy.sh/your-long-random-topic`, where anyone who knows the topic name can read it, so make it long and random), a Discord channel webhook or a Slack incoming webhook. Anything else gets a plain text body.
+- **Alerts.** Each level (50, 80 and 100%) sends one note per day, from the single call that crosses it. A fourth note, "shared pool spent", goes out once a day when a station is first turned away because the pool has run out. The address can be [ntfy](https://ntfy.sh) (`https://ntfy.sh/your-long-random-topic`, where anyone who knows the topic name can read it, so make it long and random), a Discord channel webhook or a Slack incoming webhook. Anything else gets a plain text body.
+
+### How the shares work
+
+Station ids are public, so anyone can request all 33 stations plus the positions every 10 seconds with a handful of requests, far under the rate limit. The cache holds that to about 200 CTA calls a minute, which is enough to spend a 40,000 budget in a few hours. The shares limit how much damage a few stations can do.
+
+With the default budget every station gets the same 363 calls a day, the positions feed gets 8,000, and the other 20,021 or so are a shared pool. A guaranteed call is stopped only by the whole budget. Once a station has used its own 363, its calls come out of the pool, and the pool is whatever is left after every guaranteed call that hasn't been used yet is kept free.
+
+- **Does:** stop a few busy stations from using up the guaranteed calls of the rest. A station's first 363 calls of the day (about an hour of the live screen, or three hours of Dock mode) and the positions' first 8,000 are served whoever else is using the app, until the whole budget is spent.
+- **Does:** treat all 33 stations the same. Berwyn is only the default, not a favourite. The tests run the same day on different stations and check they get identical results.
+- **Does:** keep the shares inside the budget, not on top of it. They only decide who gets stopped first.
+- **Doesn't:** stop someone who requests every station. They can still spend the pool in a few hours, and after that each station is served only up to its own share until midnight in Chicago. That day you get the "shared pool spent" note.
+- **Doesn't:** tell users apart. There is no sign-in, so it limits stations, and the per-IP rate limit is the only thing that limits a person.
+- **Doesn't:** work if Netlify Blobs is down. The counter then lets calls through unchecked (so the app stays up) and only the cache and the whitelist limit them.
 
 The counter sees only calls that go through this function. Anything else using the same key counts against CTA's limit but not against this budget.
 

@@ -204,7 +204,12 @@ function Drawing({ shape, sel, focus, open, fleet }: DrawingProps) {
         />
       </svg>
 
-      <span className="mark mark-sel" style={mark(sel)} />
+      {/* The station being tracked: a thin outline round the track, with a ring that spreads out now and then. */}
+      <span className="mark-pulse" style={mark(sel)} aria-hidden="true">
+        <i />
+        <i />
+      </span>
+      <span className="mark mark-sel tracked" style={mark(sel)} />
       <span className="mark mark-focus" data-on={open} style={mark(focus)} />
 
       {vertical &&

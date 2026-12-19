@@ -1,8 +1,24 @@
 import type { Config } from '@netlify/functions';
 import { timingSafeEqual } from 'node:crypto';
 import { STATIONS } from '../../src/data/stations.ts';
-import { budgetMessage, notify } from '../lib/alert.mts';
-import { dailyBudget, readHistory, readUsage, reserve, STRETCH_AT, type Endpoint, type Usage } from '../lib/budget.mts';
+import { budgetMessage, notify, pausedMessage } from '../lib/alert.mts';
+import {
+  dailyBudget,
+  heldBack,
+  POSITIONS_SHARE,
+  poolLeft,
+  positionsFloor,
+  readHistory,
+  readUsage,
+  reserve,
+  STATION_SHARE,
+  stationCap,
+  stationFloor,
+  STRETCH_AT,
+  type Endpoint,
+  type Protection,
+  type Usage,
+} from '../lib/budget.mts';
 
 /**
  * Thin proxy in front of the CTA Train Tracker API.
@@ -19,7 +35,11 @@ import { dailyBudget, readHistory, readUsage, reserve, STRETCH_AT, type Endpoint
  *  2. The cache key ignores everything but `mapid`, so adding junk parameters cannot skip the cache.
  *  3. Only cache misses run this code, and each one is counted in a daily budget (lib/budget). Near the
  *     budget the cache lifetime stretches, and past it the function stops calling CTA until tomorrow.
- *  4. Netlify rate-limits each IP before it can run the function over and over (see `config`).
+ *  4. Part of that budget is shared out in advance: every station is guaranteed the same number of calls, the
+ *     positions feed has its own, and no station may use more than a daily cap. A few stations hogging the budget
+ *     can't leave the others with nothing, and no station is favoured. (Someone who walks through all of them
+ *     can still use up the shared pool.)
+ *  5. Netlify rate-limits each IP before it can run the function over and over (see `config`).
  */
 
 const BASE = 'http://lapi.transitchicago.com/api/1.0';
@@ -27,6 +47,16 @@ const BASE = 'http://lapi.transitchicago.com/api/1.0';
 /** The only station ids the arrivals endpoint will pass on to CTA. */
 const STATION_IDS = new Set(STATIONS.map((s) => s.id));
 const STATION_NAMES = new Map(STATIONS.map((s) => [s.id, s.name]));
+
+/** How the budget is shared out in advance. The same for every station. Read fresh, so env changes apply. */
+function protection(): Protection {
+  return {
+    stations: STATIONS.map((s) => s.id),
+    stationShare: STATION_SHARE,
+    positionsShare: POSITIONS_SHARE,
+    stationCap: stationCap(),
+  };
+}
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
@@ -44,7 +74,7 @@ function tokenMatches(header: string | null, token: string): boolean {
 }
 
 /** Today in detail, from the counter, with the share of the budget used and stations ranked by calls. */
-function today(u: Usage, budget: number) {
+function today(u: Usage, budget: number, keep: Protection) {
   return {
     day: u.day,
     total: u.total,
@@ -54,6 +84,20 @@ function today(u: Usage, budget: number) {
     budget,
     remaining: Math.max(0, budget - u.total),
     percent: Math.round((u.total / budget) * 1000) / 10,
+    shares: {
+      /** Calls every station is guaranteed a day, whatever the others do. */
+      stationCalls: stationFloor(budget, keep),
+      /** Calls the positions feed is guaranteed, and how many it has used. */
+      positionsCalls: positionsFloor(budget, keep),
+      positionsUsed: u.positions,
+      stationCap: keep.stationCap,
+      /** Calls still kept free for guaranteed shares that haven't been used yet. */
+      held: heldBack(u, budget, keep),
+      /** Calls the shared pool can still give to stations past their guaranteed share. */
+      poolLeft: poolLeft(u, budget, keep),
+      /** True once a call was turned away because that pool ran out. */
+      poolSpent: u.poolSpent,
+    },
     hours: u.hours,
     stations: Object.entries(u.stations)
       .map(([id, calls]) => ({ id, name: STATION_NAMES.get(id) ?? id, calls }))
@@ -78,7 +122,7 @@ async function usage(req: Request, url: URL): Promise<Response> {
     const [now, history] = await Promise.all([readUsage(), readHistory(undefined, days)]);
     return json(
       {
-        ...today(now, budget),
+        ...today(now, budget, protection()),
         history: history.map(({ day, total, arrivals, positions, refused }) => ({ day, total, arrivals, positions, refused })),
       },
       200,
@@ -124,9 +168,19 @@ export default async (req: Request): Promise<Response> => {
   }
 
   const budget = dailyBudget();
-  const slot = await reserve(endpoint, budget, { station });
+  const keep = protection();
+  const slot = await reserve(endpoint, budget, { station, protect: keep });
   if (!slot.ok) {
-    return json({ error: 'Live data is paused for today to protect the CTA key. It resumes tomorrow.' }, 503, {
+    if (slot.first) {
+      const { title, body } = pausedMessage(slot.used, budget, stationFloor(budget, keep));
+      console.warn(`${title}. ${body}`);
+      await notify(title, body);
+    }
+    const error =
+      slot.reason === 'budget'
+        ? 'Live data is paused for today to protect the CTA key. It resumes tomorrow.'
+        : 'Live data for this station is paused for today to protect the CTA key. It resumes tomorrow.';
+    return json({ error }, 503, {
       'retry-after': '600',
       'cache-control': 'public, max-age=0, must-revalidate',
       // Let the edge answer the retries so they don't each run this function.

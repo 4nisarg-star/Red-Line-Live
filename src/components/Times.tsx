@@ -3,6 +3,7 @@ import type { Station } from '../data/stations';
 import { NORTH_TERMINAL, SOUTH_TERMINAL } from '../data/stations';
 import { laneTimes, type LaneTimes } from '../lib/line';
 import type { Arrival, Direction } from '../lib/types';
+import { ArrowIcon } from './Icons';
 
 interface Props {
   /** 'cols' puts north and south side by side, 'rows' stacks them */
@@ -51,7 +52,12 @@ function Lane({ layout, direction, t, station, arrivals, loading, error }: LaneP
 
   const head = (
     <div className="lbl">
-      {north ? 'North' : 'South'} <b>/ {north ? 'Howard' : '95th'}</b>
+      <span className="dir" aria-hidden>
+        <ArrowIcon dir={north ? 'up' : 'down'} width={14} height={14} strokeWidth={2.4} />
+      </span>
+      <span>
+        {north ? 'North' : 'South'} <b>to {north ? 'Howard' : '95th'}</b>
+      </span>
     </div>
   );
 

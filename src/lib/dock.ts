@@ -19,32 +19,30 @@ export interface DockDot {
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
-/**
- * Where the next trains each way are on the close-up map, worked out from their arrival times: a train
- * that is five minutes away sits five minutes of track from the station, so it reaches the station just
- * as the number reaches zero. Northbound trains come up from the south, southbound ones down from the north.
- */
-export function dockDots(arrivals: Arrival[] | null | undefined, sel: number, now: number, halfKm: number): DockDot[] {
+/** The next trains each way that the close-up map draws. */
+export function dockPicks(arrivals: Arrival[] | null | undefined): Arrival[] {
   if (!arrivals) return [];
-  const selKm = kmAtIndex(clampIndex(sel));
-  const dots: DockDot[] = [];
+  return (['north', 'south'] as const).flatMap((direction) => arrivals.filter((x) => x.direction === direction).slice(0, DOCK_PER_DIRECTION));
+}
 
-  for (const direction of ['north', 'south'] as const) {
-    const sign = direction === 'north' ? 1 : -1;
-    for (const a of arrivals.filter((x) => x.direction === direction).slice(0, DOCK_PER_DIRECTION)) {
-      const minutes = (a.etaMs - now) / 60000;
-      const away = minutes * DOCK_KM_PER_MIN;
-      // Fade in over the outer fifth of the map, and fade out over the half minute after it has passed through.
-      const edge = clamp01((halfKm - Math.abs(away)) / (halfKm * 0.2));
-      const gone = minutes < 0 ? clamp01(1 + minutes / 0.5) : 1;
-      dots.push({
-        id: a.id,
-        direction,
-        delayed: a.delayed,
-        at: indexAtKm(selKm + sign * away),
-        opacity: Math.min(edge, gone),
-      });
-    }
-  }
-  return dots;
+/**
+ * Where one train is on the close-up map, worked out from its arrival time: a train that is five minutes
+ * away sits five minutes of track from the station, so it reaches the station just as the number reaches
+ * zero. Northbound trains come up from the south, southbound ones down from the north. It is a plain
+ * function of the clock, so it can be asked again every frame.
+ */
+export function dockPosition(a: Arrival, sel: number, now: number, halfKm: number): { at: number; opacity: number } {
+  const selKm = kmAtIndex(clampIndex(sel));
+  const sign = a.direction === 'north' ? 1 : -1;
+  const minutes = (a.etaMs - now) / 60000;
+  const away = minutes * DOCK_KM_PER_MIN;
+  // Fade in over the outer fifth of the map, and fade out over the half minute after it has passed through.
+  const edge = clamp01((halfKm - Math.abs(away)) / (halfKm * 0.2));
+  const gone = minutes < 0 ? clamp01(1 + minutes / 0.5) : 1;
+  return { at: indexAtKm(selKm + sign * away), opacity: Math.min(edge, gone) };
+}
+
+/** The dots for the close-up map at one moment. */
+export function dockDots(arrivals: Arrival[] | null | undefined, sel: number, now: number, halfKm: number): DockDot[] {
+  return dockPicks(arrivals).map((a) => ({ id: a.id, direction: a.direction, delayed: a.delayed, ...dockPosition(a, sel, now, halfKm) }));
 }

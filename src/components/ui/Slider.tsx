@@ -11,7 +11,7 @@ interface Props {
   onChange: (value: number) => void;
 }
 
-/** A hairline slider: a 1px track that fills with the accent, and a square handle. */
+/** A slider drawn like UISlider: a thin track that fills with the accent, and a white round thumb. */
 export function Slider({ label, value, min, max, step = 0.01, format, onChange }: Props) {
   const p = ((value - min) / (max - min)) * 100;
   return (

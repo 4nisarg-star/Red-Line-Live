@@ -13,7 +13,7 @@ interface Props {
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** Hairline bottom sheet: scrim, Escape to close, focus kept inside while open and restored after. */
+/** Bottom sheet, drawn like a system sheet: scrim, grabber, glass close button. Escape closes it, and focus stays inside while it is open and is restored after. */
 export function Sheet({ open, onClose, eyebrow, title, tall, children }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -59,14 +59,16 @@ export function Sheet({ open, onClose, eyebrow, title, tall, children }: Props) 
     <>
       <div className="scrim" onClick={onClose} aria-hidden />
       <div ref={ref} className={`sheet${tall ? ' tall' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+        <span className="grabber" aria-hidden />
         <div className="sheet-head">
-          <div>
-            <div className="eyebrow">{eyebrow}</div>
+          <span aria-hidden />
+          <div className="sheet-heading">
             <h2 className="sheet-title" id={titleId}>
               {title}
             </h2>
+            <div className="sheet-sub">{eyebrow}</div>
           </div>
-          <button className="ibtn" onClick={onClose} aria-label="Close">
+          <button className="glass-round" onClick={onClose} aria-label="Close">
             <CloseIcon width={18} height={18} />
           </button>
         </div>

@@ -103,3 +103,31 @@ describe('kmAtIndex and indexAtKm', () => {
     expect(kmAtIndex(LAST)).toBeCloseTo(LINE_KM, 6);
   });
 });
+
+describe('project and tangent', () => {
+  const shapes = {
+    'a whole-line upright map': buildShape('v', 230, 700, box),
+    'a whole-line sideways map': buildShape('h', 350, 84, { padAlong: 6, padAcross: 8, maxSpread: 64 }),
+    'an upright close-up': buildWindow('v', 240, 700, 14, 8),
+    'a sideways close-up': buildWindow('h', 350, 120, 14, 8),
+  };
+
+  for (const [name, shape] of Object.entries(shapes)) {
+    it(`puts every station's real latitude and longitude on that station, on ${name}`, () => {
+      for (const i of [0, 4, 10, 14, 20, 27, LAST]) {
+        const p = shape.project(STATIONS[i].lat, STATIONS[i].lon);
+        expect(p.x).toBeCloseTo(shape.stations[i].x, 0);
+        expect(p.y).toBeCloseTo(shape.stations[i].y, 0);
+      }
+    });
+
+    it(`has a unit tangent that points from Howard toward 95th, on ${name}`, () => {
+      const long = shape.axis === 'v' ? 'y' : 'x';
+      for (const f of [0, 1.5, 9, 14.5, 22, 30, LAST]) {
+        const t = shape.tangent(f);
+        expect(Math.hypot(t.x, t.y)).toBeCloseTo(1, 6);
+        expect(t[long]).toBeGreaterThan(0);
+      }
+    });
+  }
+});

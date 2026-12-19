@@ -1,10 +1,18 @@
+import type { MotionValue } from 'motion/react';
+import { AnimatePresence, m, motionValue, useAnimationFrame } from 'motion/react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, WheelEvent } from 'react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { STATIONS } from '../data/stations';
-import type { Glider } from '../hooks/useGlide';
+import type { Runner } from '../hooks/useFleet';
 import { useSize } from '../hooks/useSize';
-import { LABEL_REACH, litSpan, spreadLabels } from '../lib/line';
+import type { Tier } from '../lib/chicago';
+import { LABEL_REACH, LAST, litSpan, spreadLabels } from '../lib/line';
+import { placeOn } from '../lib/place';
 import { buildShape, type Shape } from '../lib/shape';
+import { spread } from '../lib/spread';
+import { TRAIL_PX, trailPath } from '../lib/trail';
+import { Backdrop } from './Backdrop';
+import { Comet } from './Comet';
 
 interface Props {
   /** 'v' is the tall map on the left of wide screens, 'h' the strip along the bottom of tall ones */
@@ -12,16 +20,21 @@ interface Props {
   sel: number;
   focus: number;
   open: boolean;
-  gliders: Glider[];
+  fleet: Runner[];
   onOpenAt: (index: number) => void;
   onMove: (delta: number) => void;
 }
 
-/** Sideways distance between the two directions of travel, in pixels. */
-const LANE = 5;
+/** Sideways distance from the track to each direction's lane, in pixels. */
+const LANE = 6;
+/** Trains in the same lane are kept at least this far apart, so one dot is never on top of another. */
+const GAP_PX = 15;
 const TICK = 4;
-/** Width of one letter of a map label, in px: 10px mono type plus its letter-spacing. Keep in step with .strip-name. */
-const NAME_CH = 6.8;
+/** Width of one letter of a map label, in px, at the system font's 11px. Keep in step with .strip-name. */
+const NAME_CH = 6.2;
+
+/** The map of the whole line is small, so the backdrop keeps to the streets that matter. */
+const BACKDROP_TIERS: Tier[] = ['c1', 'c2', 'riv'];
 
 const px = (n: number) => `${n.toFixed(1)}px`;
 
@@ -31,7 +44,7 @@ const px = (n: number) => `${n.toFixed(1)}px`;
  * zoom is open, then only the ones near the browsed station show. Tapping it opens the zoom, and
  * scrolling over it steps through stations.
  */
-export function LineMap({ axis, sel, focus, open, gliders, onOpenAt, onMove }: Props) {
+export function LineMap({ axis, sel, focus, open, fleet, onOpenAt, onMove }: Props) {
   const [ref, size] = useSize<HTMLButtonElement>();
   const lastWheel = useRef(0);
   const vertical = axis === 'v';
@@ -43,14 +56,6 @@ export function LineMap({ axis, sel, focus, open, gliders, onOpenAt, onMove }: P
       ? buildShape('v', size.w, size.h, { padAlong: 18, padAcross: 24, maxSpread: Math.min(size.w * 0.5, 130) })
       : buildShape('h', size.w, size.h, { padAlong: 6, padAcross: 8, maxSpread: Math.min(size.h - 16, 64) });
   }, [ready, vertical, size.w, size.h]);
-
-  // When the box changes size the dots should snap to their new places, not drift there over seconds.
-  const sizeKey = `${size.w}x${size.h}`;
-  const lastSize = useRef(sizeKey);
-  const resized = lastSize.current !== sizeKey;
-  useEffect(() => {
-    lastSize.current = sizeKey;
-  });
 
   const onClick = (e: MouseEvent<HTMLButtonElement>) => {
     // A keyboard "click" has no position, so open on the committed station.
@@ -85,7 +90,7 @@ export function LineMap({ axis, sel, focus, open, gliders, onOpenAt, onMove }: P
       onKeyDown={onKey}
       aria-label="Open the zoomed map. Arrow keys step through stations."
     >
-      {shape && <Drawing shape={shape} sel={sel} focus={focus} open={open} gliders={gliders} snap={resized} />}
+      {shape && <Drawing shape={shape} sel={sel} focus={focus} open={open} fleet={fleet} />}
     </button>
   );
 }
@@ -95,11 +100,20 @@ interface DrawingProps {
   sel: number;
   focus: number;
   open: boolean;
-  gliders: Glider[];
-  snap: boolean;
+  fleet: Runner[];
 }
 
-function Drawing({ shape, sel, focus, open, gliders, snap }: DrawingProps) {
+/** What a train's marker is moved with: set every frame, never through React. */
+interface Rig {
+  x: MotionValue<number>;
+  y: MotionValue<number>;
+  deg: MotionValue<number>;
+  /** The marker's tail, once drawn. Its shape is set every frame to follow the track. */
+  tail: SVGPathElement | null;
+  setTail: (path: SVGPathElement | null) => void;
+}
+
+function Drawing({ shape, sel, focus, open, fleet }: DrawingProps) {
   const vertical = shape.axis === 'v';
   const lit = litSpan(focus, open);
   const a = shape.arc(lit.from);
@@ -128,8 +142,57 @@ function Drawing({ shape, sel, focus, open, gliders, snap }: DrawingProps) {
   const focusPt = at(focus);
   const hw = STATIONS[focus].name.length * 0.42;
 
+  const rigs = useRef(new Map<string, Rig>());
+  const rigFor = (r: Runner): Rig => {
+    let rig = rigs.current.get(r.run);
+    if (!rig) {
+      const p = placeOn(shape, r.pos.get(), r.direction, LANE);
+      const made: Rig = {
+        x: motionValue(p.x),
+        y: motionValue(p.y),
+        deg: motionValue(p.deg),
+        tail: null,
+        setTail: (path) => {
+          made.tail = path;
+        },
+      };
+      rig = made;
+      rigs.current.set(r.run, rig);
+    }
+    return rig;
+  };
+
+  // Each frame, read where every train is, push any that crowd each other apart, and place the markers.
+  useAnimationFrame(() => {
+    const px = (f: number) => {
+      const a = shape.at(Math.max(0, f - 0.5));
+      const b = shape.at(Math.min(LAST, f + 0.5));
+      return Math.max(2, Math.hypot(b.x - a.x, b.y - a.y));
+    };
+    const gap = (f: number) => GAP_PX / px(f);
+    for (const dir of ['north', 'south'] as const) {
+      const lane = fleet.filter((r) => r.direction === dir);
+      const at = lane.map((r) => r.pos.get());
+      const apart = spread(at, gap, 0, LAST);
+      lane.forEach((r, i) => {
+        const rig = rigFor(r);
+        const p = placeOn(shape, apart[i], dir, LANE);
+        rig.x.set(p.x);
+        rig.y.set(p.y);
+        rig.deg.set(p.deg);
+        rig.tail?.setAttribute('d', trailPath(shape, p, apart[i], dir, LANE, TRAIL_PX));
+      });
+    }
+    // Forget the markers of trains that have gone. Ones still playing their exit keep their own values.
+    if (rigs.current.size > fleet.length + 8) {
+      const live = new Set(fleet.map((r) => r.run));
+      for (const run of rigs.current.keys()) if (!live.has(run)) rigs.current.delete(run);
+    }
+  });
+
   return (
     <>
+      <Backdrop shape={shape} tiers={BACKDROP_TIERS} />
       <svg className="strip-svg" width={shape.w} height={shape.h} viewBox={`0 0 ${shape.w} ${shape.h}`} aria-hidden="true">
         <path className="trk" d={shape.d} />
         <path className="trk-ticks" d={ticks} />
@@ -183,23 +246,34 @@ function Drawing({ shape, sel, focus, open, gliders, snap }: DrawingProps) {
         </>
       )}
 
-      {gliders.map((g) => {
-        const p = shape.at(g.at);
-        const lane = g.direction === 'north' ? -LANE : LANE;
-        const x = vertical ? p.x + lane : p.x;
-        const y = vertical ? p.y : p.y + lane;
-        return (
-          <span
-            key={g.run}
-            className="train"
-            data-dir={g.direction}
-            data-delayed={g.delayed}
-            style={{ transform: `translate3d(${px(x)}, ${px(y)}, 0)`, transitionDuration: snap ? '0ms' : `${Math.round(g.ms)}ms` }}
-          >
-            <i />
-          </span>
-        );
-      })}
+      <AnimatePresence>
+        {fleet.map((r) => {
+          const rig = rigFor(r);
+          return (
+            <m.span
+              key={r.run}
+              className="train"
+              data-dir={r.direction}
+              data-delayed={r.delayed}
+              style={{ x: rig.x, y: rig.y, rotate: rig.deg }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.35 }}
+            >
+              <m.span
+                className="train-pop"
+                initial={{ scale: 0.2 }}
+                animate={{ scale: 1 }}
+                exit={{ scale: 0.4 }}
+                transition={{ type: 'spring', stiffness: 380, damping: 17 }}
+              >
+                <Comet seed={r.run} onTail={rig.setTail} />
+              </m.span>
+            </m.span>
+          );
+        })}
+      </AnimatePresence>
     </>
   );
 }

@@ -2,18 +2,28 @@ import { LAST } from './line';
 import type { Direction } from './types';
 
 /**
- * Smooth train motion between position updates.
+ * Where a train is between position updates.
  *
- * The feed reports where a train was at one moment, and only every so often. To make a dot travel
- * rather than jump, each train keeps a smoothed speed worked out from its last two different positions.
- * For the next interval the dot is sent on toward where it should be by then, but never past the next
- * station: a train that has stopped at a platform waits there until the feed shows it leave.
- * The browser does the actual tween with a linear CSS transition, so a fast train moves quickly and
- * a train held at a station stays put.
+ * The feed reports where a train was at one moment, and only every so often. Each train keeps a smoothed
+ * speed worked out from its last two different positions, and between updates it is assumed to carry on
+ * at that speed, but never past the next station: a train that has stopped at a platform waits there
+ * until the feed shows it leave.
+ *
+ * `reckon` answers "where is it now?" for any moment, so it is a continuous line that can be sampled
+ * every frame. A new update shifts that line a little. Nothing here smooths the shift, because that is
+ * the job of the spring that follows it (see hooks/useFleet).
  */
 
 /** Fastest a train can move, in stations per millisecond (about two stations a minute). */
 export const MAX_SPEED = 3.3e-5;
+/**
+ * How fast a train is assumed to go before its own speed is known: the line's average, stops included
+ * (one end to the other takes about 40 minutes), in stations per millisecond. Without it, every train
+ * would stand still for its first poll, then lurch when the second one arrived.
+ */
+export const CRUISE_SPEED = 1.3e-5;
+/** Within this many stations of a platform, a train that has just appeared might be standing at it. */
+const PLATFORM = 0.08;
 /** A jump bigger than this many stations is a restart or a reversal, so the dot just appears there. */
 const TELEPORT = 2.5;
 
@@ -25,7 +35,7 @@ export interface Observation {
   at: number;
 }
 
-export interface GlideState {
+export interface Track {
   run: string;
   direction: Direction;
   delayed: boolean;
@@ -34,72 +44,70 @@ export interface GlideState {
   seenT: number;
   /** Smoothed speed in stations per millisecond. South is positive. */
   v: number;
-  /** The tween now under way */
-  from: number;
-  to: number;
-  t0: number;
-  ms: number;
+  /** `v` is the typical speed, a guess waiting for the first real measurement, not something observed */
+  guessed: boolean;
 }
 
 const sign = (d: Direction) => (d === 'south' ? 1 : -1);
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
-
-/** Where the dot is at time t, matching the linear transition the browser runs. */
-export function shownAt(s: GlideState, t: number): number {
-  if (s.ms <= 0) return s.to;
-  return s.from + (s.to - s.from) * clamp((t - s.t0) / s.ms, 0, 1);
-}
 
 /** The next station a train will reach, going the way it is heading. */
 function stationAhead(at: number, dir: 1 | -1): number {
   return dir > 0 ? Math.floor(at + 1e-6) + 1 : Math.ceil(at - 1e-6) - 1;
 }
 
-export function stepGlide(prev: GlideState | undefined, obs: Observation, t: number, interval: number): GlideState {
+/** Where the train should be at time t: carried on at its speed, held back at the next station. */
+export function reckon(s: Track, t: number): number {
+  const dir = sign(s.direction);
+  const projected = s.seenAt + s.v * (t - s.seenT);
+  const limit = clamp(stationAhead(s.seenAt, dir), 0, LAST);
+  const held = dir > 0 ? Math.min(projected, limit) : Math.max(projected, limit);
+  // It never sits behind where it was last seen.
+  return clamp(dir > 0 ? Math.max(held, s.seenAt) : Math.min(held, s.seenAt), 0, LAST);
+}
+
+/**
+ * The shown position never runs backward. If a fresh update puts the train behind the dot, the dot
+ * waits for the train to catch up rather than reversing.
+ */
+export function forward(shown: number, wanted: number, direction: Direction): number {
+  return sign(direction) > 0 ? Math.max(shown, wanted) : Math.min(shown, wanted);
+}
+
+export interface Observed {
+  track: Track;
+  /** The train is new, turned round, or moved so far that it should appear there instead of travelling */
+  jump: boolean;
+}
+
+export function observe(prev: Track | undefined, obs: Observation, t: number): Observed {
   const dir = sign(obs.direction);
-  const fresh = (): GlideState => ({
-    run: obs.run,
-    direction: obs.direction,
-    delayed: obs.delayed,
-    seenAt: obs.at,
-    seenT: t,
-    v: 0,
-    from: obs.at,
-    to: obs.at,
-    t0: t,
-    ms: 0,
-  });
+  const fresh = (): Observed => {
+    // Between stations it is surely moving, so set it off at the typical speed. At a platform it may be
+    // standing there, so wait for the feed to show it leave.
+    const atPlatform = Math.abs(obs.at - Math.round(obs.at)) < PLATFORM;
+    const v = atPlatform ? 0 : dir * CRUISE_SPEED;
+    return {
+      track: { run: obs.run, direction: obs.direction, delayed: obs.delayed, seenAt: obs.at, seenT: t, v, guessed: v !== 0 },
+      jump: true,
+    };
+  };
 
   if (!prev || prev.direction !== obs.direction) return fresh();
+  if (Math.abs(obs.at - reckon(prev, t)) > TELEPORT) return fresh();
 
-  const shown = shownAt(prev, t);
-  if (Math.abs(obs.at - shown) > TELEPORT) return fresh();
-
-  let { seenAt, seenT, v } = prev;
+  let { seenAt, seenT, v, guessed } = prev;
   if (Math.abs(obs.at - seenAt) > 0.002) {
     const dt = Math.max(1000, t - seenT);
     let measured = (obs.at - seenAt) / dt;
     // A train only travels the way it is heading, and never faster than a train can.
     if (measured * dir < 0) measured = 0;
     measured = clamp(measured, -MAX_SPEED, MAX_SPEED);
-    v = v !== 0 ? 0.5 * v + 0.5 * measured : measured;
+    // The first real measurement replaces the guess; after that each one is blended into the average.
+    v = v !== 0 && !guessed ? 0.5 * v + 0.5 * measured : measured;
+    guessed = false;
     seenAt = obs.at;
     seenT = t;
   }
-
-  // Where the train should be when the next update is due, held back at the next station.
-  const projected = seenAt + v * (t + interval - seenT);
-  const limit = clamp(stationAhead(seenAt, dir), 0, LAST);
-  let to = dir > 0 ? Math.min(projected, limit) : Math.max(projected, limit);
-  const clamped = to === limit && projected !== limit;
-  // The dot never runs backward to meet a position that is behind it.
-  to = dir > 0 ? Math.max(to, shown) : Math.min(to, shown);
-  to = clamp(to, 0, LAST);
-
-  const distance = Math.abs(to - shown);
-  let ms = distance < 0.002 ? 0 : interval;
-  // Held back at a station: arrive at the train's own speed, then wait.
-  if (ms > 0 && clamped && Math.abs(v) > 0) ms = Math.min(interval, distance / Math.abs(v));
-
-  return { run: obs.run, direction: obs.direction, delayed: obs.delayed, seenAt, seenT, v, from: shown, to, t0: t, ms };
+  return { track: { run: obs.run, direction: obs.direction, delayed: obs.delayed, seenAt, seenT, v, guessed }, jump: false };
 }

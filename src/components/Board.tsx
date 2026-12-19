@@ -3,12 +3,12 @@ import { useCallback, useMemo } from 'react';
 import type { Station } from '../data/stations';
 import { STATIONS, stationIndex } from '../data/stations';
 import { useBrowse } from '../hooks/useBrowse';
-import { useGlide } from '../hooks/useGlide';
+import { useFleet } from '../hooks/useFleet';
 import { useMediaQuery } from '../hooks/useMedia';
-import { liveArrivals, trainMarks } from '../lib/line';
+import { liveArrivals } from '../lib/line';
 import type { Arrival, Train } from '../lib/types';
 import { Dock } from './Dock';
-import { GearIcon, StarIcon } from './Icons';
+import { ChevronDownIcon, GearIcon, StarIcon } from './Icons';
 import { LineMap } from './LineMap';
 import { Times } from './Times';
 import { ZoomList } from './ZoomList';
@@ -57,8 +57,7 @@ export function Board({
   const sel = stationIndex.get(station.id) ?? 0;
   const commitStation = useCallback((i: number) => onSelect(STATIONS[i].id), [onSelect]);
   const browse = useBrowse(sel, commitStation);
-  const marks = useMemo(() => trainMarks(trains), [trains]);
-  const gliders = useGlide(trains);
+  const fleet = useFleet(trains);
   const live = useMemo(() => (arrivals ? liveArrivals(arrivals, now) : null), [arrivals, now]);
   const layout = portrait ? 'rows' : 'cols';
 
@@ -86,18 +85,20 @@ export function Board({
     <div className="hdr">
       <div className="eyebrow">{portrait ? 'Red Line' : 'Station'}</div>
       <div className="hdr-actions">
-        <button
-          className="ibtn ghost"
-          onClick={onToggleFavorite}
-          aria-pressed={isFavorite}
-          aria-label={isFavorite ? `Remove ${station.name} from favorites` : `Add ${station.name} to favorites`}
-        >
-          <StarIcon filled={isFavorite} width={18} height={18} />
-        </button>
-        <button className="ibtn ghost" onClick={onOpenSettings} aria-label="Settings">
-          <GearIcon width={18} height={18} />
-        </button>
-        <button className="btn ghost dock-btn" onClick={enterDock} aria-label="Dock mode: keep the screen on">
+        <div className="tb-group">
+          <button
+            className="tb-btn"
+            onClick={onToggleFavorite}
+            aria-pressed={isFavorite}
+            aria-label={isFavorite ? `Remove ${station.name} from favorites` : `Add ${station.name} to favorites`}
+          >
+            <StarIcon filled={isFavorite} width={21} height={21} />
+          </button>
+          <button className="tb-btn" onClick={onOpenSettings} aria-label="Settings">
+            <GearIcon width={21} height={21} />
+          </button>
+        </div>
+        <button className="tb-pill dock-btn" onClick={enterDock} aria-label="Dock mode: keep the screen on">
           Dock
         </button>
       </div>
@@ -105,6 +106,7 @@ export function Board({
         {/* With the search button gone, the name is how you reach the full list and your favorites. */}
         <button className="name-btn" onClick={onOpenPicker} aria-label={`${station.name}. Choose another station.`}>
           {station.name}
+          <ChevronDownIcon className="name-chev" aria-hidden />
         </button>
       </h1>
     </div>
@@ -117,7 +119,7 @@ export function Board({
       open={browse.open}
       focus={browse.focus}
       sel={sel}
-      marks={marks}
+      fleet={fleet}
       onPick={browse.commit}
       onBrowse={browse.browseTo}
       onActivity={browse.touch}
@@ -131,7 +133,7 @@ export function Board({
       sel={sel}
       focus={browse.focus}
       open={browse.open}
-      gliders={gliders}
+      fleet={fleet}
       onOpenAt={browse.openAt}
       onMove={browse.move}
     />
@@ -149,7 +151,7 @@ export function Board({
         <section className="zoom" inert={!browse.open} aria-label="Browse stations">
           <div className="zoom-in">
             {zoom}
-            <div className="zoom-hint">Scroll to browse / Tap to show</div>
+            <div className="zoom-hint">Scroll to browse · Tap to show</div>
           </div>
         </section>
         <section className="stage">
@@ -167,7 +169,7 @@ export function Board({
       {times}
       <section className="pzoom" inert={!browse.open} aria-label="Browse stations">
         <div className="pzoom-in">
-          <div className="zoom-hint">Swipe to browse / Tap to show</div>
+          <div className="zoom-hint">Swipe to browse · Tap to show</div>
           {zoom}
         </div>
       </section>

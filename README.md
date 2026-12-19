@@ -40,7 +40,8 @@ The rebuild fixed the main weaknesses of v0: the key no longer lives in the brow
 Browser (React PWA)  ->  /api/arrivals, /api/positions  ->  Netlify Function  ->  CTA Train Tracker API
 ```
 
-- `netlify/functions/cta.mts` is a small proxy. The CTA API is http-only with no CORS headers, so a page cannot call it directly. The proxy fixes that, keeps the API key in an environment variable instead of the client bundle, validates input, and sets edge cache headers so many users share one upstream call.
+- `netlify/functions/cta.mts` is a small proxy. The CTA API is http-only with no CORS headers, so a page cannot call it directly. The proxy fixes that, keeps the API key in an environment variable instead of the client bundle, validates input, and sets edge cache headers so many users share one upstream call. See [Protecting the CTA key](#protecting-the-cta-key) for how its usage is capped.
+- `netlify/lib/budget.mts` counts the calls that really reach CTA, by day, hour and station, in Netlify Blobs. `netlify/lib/alert.mts` sends the budget alerts, and `public/usage.html` is the owner's page for reading the counts.
 - `src/lib/api.ts` normalizes the CTA payloads (including quirks like a single result arriving as an object instead of an array).
 - `src/lib/time.ts` converts CTA timestamps, which are Chicago local time with no zone, into real epochs, so countdowns are right on a device in any time zone.
 - `src/lib/line.ts` maps train latitudes onto the station index and works out the lit stretch of the map, label spacing and the next arrivals per direction. It is pure and tested.
@@ -52,7 +53,7 @@ Browser (React PWA)  ->  /api/arrivals, /api/positions  ->  Netlify Function  ->
 - `src/lib/trail.ts` draws a train's tail as a path back along the track, measured in pixels along the track so it keeps its length where stations are close together, and bent round the track's turns. `src/components/Comet.tsx` is the marker itself; its looks are all in `.comet` in `board.css`.
 - `src/lib/chicago.ts` decodes the backdrop data and turns it into SVG paths through a shape's `project`, the same projection the track uses, so the city lines up with the rails. `src/components/Backdrop.tsx` draws it.
 - `src/lib/mock.ts` is a deterministic simulation where arrival predictions and train positions always agree.
-- `src/hooks/usePolling.ts` handles polling, abort on change, tab visibility and stale data.
+- `src/hooks/usePolling.ts` handles polling, abort on change, tab visibility, stale data, and backing off when requests fail. `src/lib/backoff.ts` holds the timing.
 
 ## Run locally
 
@@ -77,6 +78,36 @@ Turn off Demo data in Settings to see live trains.
 
 Get a free key at https://www.transitchicago.com/developers/traintrackerapply/
 
+## Protecting the CTA key
+
+CTA caps calls per key per day. Its pages say 100,000 in one place and 50,000 in another, so check your key's limit with CTA. The key never reaches the browser, and these layers keep the number of calls small however many people open the app or leave Dock mode on:
+
+| Layer | What it does |
+| --- | --- |
+| Whitelist | Arrivals accept only the 33 real station ids, and no other query parameter is accepted, so the set of distinct upstream requests is small and fixed |
+| Shared cache | A response is cached at the Netlify edge for 10 seconds, so any number of viewers of a station share one CTA call. `Netlify-Vary: query=mapid` keeps extra URL parameters from skipping the cache |
+| Daily budget | Each cache miss is counted. At 80% of `CTA_DAILY_BUDGET` the cache lifetime is stretched four times, and at 100% the function stops calling CTA and answers 503 with a `Retry-After` until the next day in Chicago |
+| Rate limit | Netlify limits each IP to 120 requests a minute on the API paths (`config.rateLimit` in `cta.mts`). A normal client uses about 12 |
+| Polite clients | The live screen polls every 10 seconds. Dock mode skips the train feed, which it never draws, and polls arrivals every 30 seconds. Every poll is jittered, doubles its wait after a failure up to five minutes, honours `Retry-After`, and pauses while the tab is hidden |
+
+Settings, all optional, under Site configuration, Environment variables. Redeploy after changing them:
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `CTA_DAILY_BUDGET` | `40000` | Calls a day before live data pauses. The default is 80% of the lower of CTA's two published limits. Raise it once you know your key's limit, and leave room for anything else that uses the same key |
+| `USAGE_TOKEN` | unset | Turns on the usage page and `GET /api/usage`. Use a long random string, for example the output of `openssl rand -hex 24` |
+| `ALERT_WEBHOOK_URL` | unset | Where to send a note when the day's calls pass 50%, 80% and 100% of the budget. Marking it as a secret value in Netlify is a good idea, since the address is the password |
+
+### Watching usage
+
+Everything here counts calls that reached CTA, not page views, because a cached copy never runs the function.
+
+- **Usage page.** With `USAGE_TOKEN` set, open `/usage.html` on the site and paste the token. It shows today's total against the budget, calls by hour (Chicago time), the busiest stations, and the last 14 days, including how many calls were refused after a budget ran out. The token is sent in a header to this site only and kept just for the tab's session. Tap Forget token to clear it.
+- **Command line.** `curl -H "Authorization: Bearer $USAGE_TOKEN" "https://red-line-live.netlify.app/api/usage?days=30"` returns the same data as JSON. `days` goes from 1 to 60.
+- **Alerts.** Each level (50, 80 and 100%) sends one note per day, from the single call that crosses it. The address can be [ntfy](https://ntfy.sh) (`https://ntfy.sh/your-long-random-topic`, where anyone who knows the topic name can read it, so make it long and random), a Discord channel webhook or a Slack incoming webhook. Anything else gets a plain text body.
+
+The counter sees only calls that go through this function. Anything else using the same key counts against CTA's limit but not against this budget.
+
 ## Scripts
 
 | Command | What it does |
@@ -84,7 +115,7 @@ Get a free key at https://www.transitchicago.com/developers/traintrackerapply/
 | `npm run dev` | Vite dev server, demo data |
 | `npm run dev:netlify` | Dev server plus the API function, live data |
 | `npm run build` | Typecheck and production build |
-| `npm test` | Unit tests (time parsing, API normalization, proxy function) |
+| `npm test` | Unit tests (time parsing, API normalization, proxy function, call budget, backoff) |
 | `npm run icons` | Regenerate PWA icons from `scripts/make-icons.mjs` |
 
 ## Roadmap

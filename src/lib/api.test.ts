@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { ApiError, normalizeArrivals, normalizePositions } from './api';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, getArrivals, normalizeArrivals, normalizePositions, parseRetryAfter } from './api';
 
 const eta = (over: Record<string, string>) => ({
   staId: '40340',
@@ -63,5 +63,42 @@ describe('normalizePositions', () => {
 
   it('handles a route with no trains', () => {
     expect(normalizePositions({ ctatt: { errCd: '0', route: [{}] } })).toEqual([]);
+  });
+});
+
+describe('parseRetryAfter', () => {
+  it('reads a number of seconds as milliseconds', () => {
+    expect(parseRetryAfter('600')).toBe(600_000);
+    expect(parseRetryAfter(' 30 ')).toBe(30_000);
+  });
+
+  it('ignores missing, dated and nonsense values', () => {
+    expect(parseRetryAfter(null)).toBeUndefined();
+    expect(parseRetryAfter('')).toBeUndefined();
+    expect(parseRetryAfter('Fri, 18 Dec 2026 20:00:00 GMT')).toBeUndefined();
+    expect(parseRetryAfter('-5')).toBeUndefined();
+  });
+});
+
+describe('a refused request', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const refuse = (status: number, body: unknown, headers: Record<string, string> = {}) =>
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status, headers })));
+
+  it('carries the server message and how long to wait', async () => {
+    refuse(503, { error: 'Live data is paused for today' }, { 'retry-after': '600' });
+    await expect(getArrivals('40340', false)).rejects.toMatchObject({
+      message: 'Live data is paused for today',
+      retryAfterMs: 600_000,
+    });
+  });
+
+  it('gives a plain message for a 429 whose body is not ours', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('Too Many Requests', { status: 429, headers: { 'retry-after': '60' } })));
+    await expect(getArrivals('40340', false)).rejects.toMatchObject({
+      message: 'Too many requests, slowing down',
+      retryAfterMs: 60_000,
+    });
   });
 });

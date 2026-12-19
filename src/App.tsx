@@ -20,6 +20,12 @@ const DEFAULT_SETTINGS: Settings = {
   warmth: 0,
 };
 
+/** How often each feed is asked for, in milliseconds. */
+const ARRIVALS_MS = 10_000;
+const POSITIONS_MS = 10_000;
+/** Dock mode runs for hours and only shows two countdowns, so it asks less often and skips the train map. */
+const DOCK_ARRIVALS_MS = 30_000;
+
 export default function App() {
   const [stationId, setStationId] = useLocalStorage('rl:station', DEFAULT_STATION_ID);
   const [favorites, setFavorites] = useLocalStorage<string[]>('rl:favorites', [DEFAULT_STATION_ID]);
@@ -33,8 +39,13 @@ export default function App() {
   const station = stationById.get(stationId) ?? stationById.get(DEFAULT_STATION_ID)!;
   const now = useNow(1000);
 
-  const arrivals = usePolling((s) => getArrivals(station.id, settings.demo, s), 20000, `arr:${station.id}:${settings.demo}`);
-  const positions = usePolling((s) => getPositions(settings.demo, s), 12000, `pos:${settings.demo}`);
+  const arrivals = usePolling(
+    (s) => getArrivals(station.id, settings.demo, s),
+    dock ? DOCK_ARRIVALS_MS : ARRIVALS_MS,
+    `arr:${station.id}:${settings.demo}`,
+  );
+  // Dock mode never draws the map, so there is nothing to spend a request on. It resumes on exit.
+  const positions = usePolling((s) => getPositions(settings.demo, s), POSITIONS_MS, `pos:${settings.demo}`, !dock);
 
   // Dock mode always keeps the screen on, whatever the setting says.
   useWakeLock(settings.keepAwake || dock);
@@ -43,7 +54,9 @@ export default function App() {
     document.documentElement.dataset.size = settings.size;
   }, [settings.size]);
 
-  const delayedCount = (positions.data ?? []).filter((t) => t.delayed).length;
+  // In dock mode the train feed is paused, so its count would be frozen at whatever it last said.
+  const trainFeed = dock ? null : positions.data;
+  const delayedCount = (trainFeed ?? []).filter((t) => t.delayed).length;
 
   const isFavorite = favorites.includes(station.id);
   const toggleFavorite = useCallback(
@@ -75,7 +88,7 @@ export default function App() {
             error={arrivals.error}
             hasData={arrivals.data != null}
             updatedAt={arrivals.updatedAt}
-            trains={positions.data ? positions.data.length : null}
+            trains={trainFeed ? trainFeed.length : null}
             delayed={delayedCount}
             onRetry={arrivals.refresh}
           />

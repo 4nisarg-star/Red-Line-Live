@@ -2,7 +2,21 @@ import { mockArrivals, mockPositions } from './mock';
 import { parseChicagoTime } from './time';
 import type { Arrival, Direction, Train } from './types';
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  /** How long the server asked callers to wait before trying again (from a Retry-After header). */
+  retryAfterMs?: number;
+
+  constructor(message: string, retryAfterMs?: number) {
+    super(message);
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+/** Retry-After is either a number of seconds or a date. Only the seconds form is used here. */
+export function parseRetryAfter(value: string | null): number | undefined {
+  if (!value || !/^\d+$/.test(value.trim())) return undefined;
+  return Number(value.trim()) * 1000;
+}
 
 type Raw = Record<string, string | undefined>;
 
@@ -83,14 +97,14 @@ async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
     throw new ApiError('Network unavailable');
   }
   if (!res.ok) {
-    let message = `Server error ${res.status}`;
+    let message = res.status === 429 ? 'Too many requests, slowing down' : `Server error ${res.status}`;
     try {
       const body = (await res.json()) as { error?: string };
       if (body.error) message = body.error;
     } catch {
       /* keep default message */
     }
-    throw new ApiError(message);
+    throw new ApiError(message, parseRetryAfter(res.headers.get('retry-after')));
   }
   return res.json();
 }

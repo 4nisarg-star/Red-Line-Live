@@ -25,8 +25,10 @@ export default defineConfig({
       },
       workbox: {
         // Live data must never be served from the service worker cache.
-        navigateFallbackDenylist: [/^\/api\//],
+        // The owner's usage page is for one person, so it is not cached into every visitor's app.
+        navigateFallbackDenylist: [/^\/api\//, /^\/usage\.html$/],
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
+        globIgnores: ['usage.html'],
       },
     }),
   ],

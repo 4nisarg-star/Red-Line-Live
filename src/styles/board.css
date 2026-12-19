@@ -1210,10 +1210,12 @@
 .dock-map[data-axis='h'] {
   --fade-dir: to right;
 }
-.dock .trk {
+.dock .trk,
+.hero .trk {
   stroke: var(--label-4);
 }
-.dock .trk-ticks {
+.dock .trk-ticks,
+.hero .trk-ticks {
   stroke: var(--label-4);
 }
 .dock .mark-sel {
@@ -1323,4 +1325,71 @@
   to {
     transform: translate(10px, 8px);
   }
+}
+
+/* ---------- The camera between the board and the dock ---------- */
+/* One drawing of the track and streets, drawn at the dock's size and scaled about the station by DockZoom, so
+   it starts out looking like the board's map and ends as the dock's. The window it is seen through slides and
+   grows from the one box to the other, and fades at its edges the way both maps do. */
+.hero {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  contain: layout style;
+}
+.hero-view {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  -webkit-mask-image: var(--fade-a), var(--fade-b);
+  mask-image: var(--fade-a), var(--fade-b);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.hero[data-axis='v'] .hero-view {
+  --fade-a: linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent);
+  --fade-b: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+}
+.hero[data-axis='h'] .hero-view {
+  --fade-a: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent);
+  --fade-b: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+}
+.hero-cam {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  /* Drawn once at its largest size and only ever scaled down from there, so it never goes soft. */
+  will-change: transform;
+}
+.hero-svg {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hero-track {
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+.hero-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0.85;
+  will-change: transform;
+}
+.hero[data-axis='v'] .hero-mark {
+  width: 26px;
+  height: 5px;
+  margin: -2.5px 0 0 -13px;
+}
+.hero[data-axis='h'] .hero-mark {
+  width: 5px;
+  height: 26px;
+  margin: -13px 0 0 -2.5px;
 }

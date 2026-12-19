@@ -231,7 +231,6 @@ h3 {
   inset: 0;
   z-index: 50;
   background: var(--scrim);
-  animation: fade var(--dur) var(--ease-out) both;
 }
 .sheet {
   position: fixed;
@@ -254,7 +253,7 @@ h3 {
     inset 0 1px 0 var(--glass-edge),
     0 -10px 50px rgba(0, 0, 0, 0.2);
   padding-bottom: var(--safe-b);
-  animation: sheet-up 0.6s var(--ease-out) both;
+  will-change: transform;
 }
 /* On a wide screen the sheet floats instead of sitting on the bottom edge. */
 @media (min-width: 600px) {
@@ -650,11 +649,6 @@ h3 {
 @keyframes fade {
   from {
     opacity: 0;
-  }
-}
-@keyframes sheet-up {
-  from {
-    transform: translateY(100%);
   }
 }
 @keyframes reveal {

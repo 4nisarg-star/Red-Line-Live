@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { useCallback, useMemo } from 'react';
+import { useReducedMotion } from 'motion/react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { Station } from '../data/stations';
 import { STATIONS, stationIndex } from '../data/stations';
 import { useBrowse } from '../hooks/useBrowse';
@@ -8,10 +9,14 @@ import { useMediaQuery } from '../hooks/useMedia';
 import { liveArrivals } from '../lib/line';
 import type { Arrival, Train } from '../lib/types';
 import { Dock } from './Dock';
+import { DockZoom } from './DockZoom';
 import { ChevronDownIcon, GearIcon, StarIcon } from './Icons';
 import { LineMap } from './LineMap';
 import { Times } from './Times';
 import { ZoomList } from './ZoomList';
+
+/** Where the screen is between the board and the dock: settled on one, or the camera moving to or from the other. */
+type Phase = 'board' | 'enter' | 'dock' | 'leave';
 
 interface Props {
   station: Station;
@@ -61,20 +66,41 @@ export function Board({
   const live = useMemo(() => (arrivals ? liveArrivals(arrivals, now) : null), [arrivals, now]);
   const layout = portrait ? 'rows' : 'cols';
 
-  if (dock) {
-    return (
-      <Dock
-        layout={layout}
-        station={station}
-        arrivals={live}
-        loading={loading}
-        error={error}
-        now={now}
-        status={status}
-        onExit={onExitDock}
-      />
-    );
+  // Dock mode isn't a swap. The board stays up while the camera flies from the whole-line map into the
+  // station (and back out on exit), so there is a moving phase between each settled one.
+  const reduced = useReducedMotion();
+  const [phase, setPhase] = useState<Phase>(dock ? 'dock' : 'board');
+  const wantDock = useRef(dock);
+  wantDock.current = dock;
+  if (reduced) {
+    const settled: Phase = dock ? 'dock' : 'board';
+    if (phase !== settled) setPhase(settled);
+  } else {
+    if (dock && phase === 'board') setPhase('enter');
+    if (!dock && phase === 'dock') setPhase('leave');
   }
+  const moved = useCallback(
+    () =>
+      setPhase((p) => {
+        // If the person changed their mind mid-move, carry straight on into the other one.
+        if (p === 'enter') return wantDock.current ? 'dock' : 'leave';
+        return wantDock.current ? 'enter' : 'board';
+      }),
+    [],
+  );
+
+  const dockView = (
+    <Dock
+      layout={layout}
+      station={station}
+      arrivals={live}
+      loading={loading}
+      error={error}
+      now={now}
+      status={status}
+      onExit={onExitDock}
+    />
+  );
 
   const enterDock = () => {
     browse.close();
@@ -141,29 +167,25 @@ export function Board({
 
   const times = <Times layout={layout} station={station} arrivals={live} loading={loading} error={error} now={now} />;
 
-  if (!portrait) {
-    return (
-      <div className="board" data-layout="land" data-open={browse.open}>
-        <section className="rail" aria-label="Red Line map">
-          <div className="eyebrow rail-eyebrow">Red Line</div>
-          {map}
-        </section>
-        <section className="zoom" inert={!browse.open} aria-label="Browse stations">
-          <div className="zoom-in">
-            {zoom}
-            <div className="zoom-hint">Scroll to browse · Tap to show</div>
-          </div>
-        </section>
-        <section className="stage">
-          {header}
-          {times}
-          <footer className="foot">{status}</footer>
-        </section>
-      </div>
-    );
-  }
-
-  return (
+  const boardView = !portrait ? (
+    <div className="board" data-layout="land" data-open={browse.open}>
+      <section className="rail" aria-label="Red Line map">
+        <div className="eyebrow rail-eyebrow">Red Line</div>
+        {map}
+      </section>
+      <section className="zoom" inert={!browse.open} aria-label="Browse stations">
+        <div className="zoom-in">
+          {zoom}
+          <div className="zoom-hint">Scroll to browse · Tap to show</div>
+        </div>
+      </section>
+      <section className="stage">
+        {header}
+        {times}
+        <footer className="foot">{status}</footer>
+      </section>
+    </div>
+  ) : (
     <div className="board" data-layout="port" data-open={browse.open}>
       {header}
       {times}
@@ -178,5 +200,15 @@ export function Board({
         <div className="foot">{status}</div>
       </section>
     </div>
+  );
+
+  return (
+    <>
+      {phase !== 'dock' && boardView}
+      {phase !== 'board' && dockView}
+      {(phase === 'enter' || phase === 'leave') && (
+        <DockZoom key={phase} axis={portrait ? 'h' : 'v'} sel={sel} direction={phase === 'enter' ? 'in' : 'out'} onDone={moved} />
+      )}
+    </>
   );
 }

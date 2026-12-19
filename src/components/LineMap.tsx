@@ -1,18 +1,29 @@
 import type { MotionValue } from 'motion/react';
-import { AnimatePresence, m, motionValue, useAnimationFrame } from 'motion/react';
+import {
+  AnimatePresence,
+  animate,
+  m,
+  motionValue,
+  useAnimationFrame,
+  useMotionValue,
+  useMotionValueEvent,
+  useReducedMotion,
+} from 'motion/react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, WheelEvent } from 'react';
-import { useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { STATIONS } from '../data/stations';
 import type { Runner } from '../hooks/useFleet';
 import { useSize } from '../hooks/useSize';
 import type { Tier } from '../lib/chicago';
-import { LABEL_REACH, LAST, litSpan, spreadLabels } from '../lib/line';
+import { LABEL_REACH, LAST, clampIndex, spreadLabels } from '../lib/line';
 import { placeOn } from '../lib/place';
+import { GLIDE } from '../lib/reel';
 import { buildOverview, type Shape } from '../lib/shape';
 import { spread } from '../lib/spread';
 import { TRAIL_PX, trailPath } from '../lib/trail';
 import { Backdrop } from './Backdrop';
 import { Comet } from './Comet';
+import { Orb } from './Orb';
 
 interface Props {
   /** 'v' is the tall map on the left of wide screens, 'h' the strip along the bottom of tall ones */
@@ -21,6 +32,8 @@ interface Props {
   focus: number;
   open: boolean;
   fleet: Runner[];
+  /** Where the zoom list is centred, as a fractional station index. The purple ball and the lit stretch ride on it. */
+  pos: MotionValue<number>;
   onOpenAt: (index: number) => void;
   onMove: (delta: number) => void;
 }
@@ -44,7 +57,7 @@ const px = (n: number) => `${n.toFixed(1)}px`;
  * zoom is open, then only the ones near the browsed station show. Tapping it opens the zoom, and
  * scrolling over it steps through stations.
  */
-export function LineMap({ axis, sel, focus, open, fleet, onOpenAt, onMove }: Props) {
+export function LineMap({ axis, sel, focus, open, fleet, pos, onOpenAt, onMove }: Props) {
   const [ref, size] = useSize<HTMLButtonElement>();
   const lastWheel = useRef(0);
   const vertical = axis === 'v';
@@ -87,7 +100,7 @@ export function LineMap({ axis, sel, focus, open, fleet, onOpenAt, onMove }: Pro
       onKeyDown={onKey}
       aria-label="Open the zoomed map. Arrow keys step through stations."
     >
-      {shape && <Drawing shape={shape} sel={sel} focus={focus} open={open} fleet={fleet} />}
+      {shape && <Drawing shape={shape} sel={sel} focus={focus} open={open} fleet={fleet} pos={pos} />}
     </button>
   );
 }
@@ -98,7 +111,12 @@ interface DrawingProps {
   focus: number;
   open: boolean;
   fleet: Runner[];
+  pos: MotionValue<number>;
 }
+
+/** Half the width of the lit stretch of track: a short mark while idle, the stretch the zoom shows while open. */
+const REACH_IDLE = 0.45;
+const REACH_OPEN = 2.3;
 
 /** What a train's marker is moved with: set every frame, never through React. */
 interface Rig {
@@ -110,11 +128,54 @@ interface Rig {
   setTail: (path: SVGPathElement | null) => void;
 }
 
-function Drawing({ shape, sel, focus, open, fleet }: DrawingProps) {
+function Drawing({ shape, sel, focus, open, fleet, pos }: DrawingProps) {
   const vertical = shape.axis === 'v';
-  const lit = litSpan(focus, open);
-  const a = shape.arc(lit.from);
-  const b = shape.arc(lit.to);
+
+  // The lit stretch follows the list's position a frame at a time, so it slides with the ball instead of
+  // stepping from station to station. Its width opens and closes on its own curve.
+  const litRef = useRef<SVGPathElement>(null);
+  const reach = useMotionValue(open ? REACH_OPEN : REACH_IDLE);
+  const paintLit = useCallback(() => {
+    const path = litRef.current;
+    if (!path) return;
+    const c = clampIndex(pos.get());
+    const r = reach.get();
+    const a = shape.arc(Math.max(0, c - r));
+    const b = shape.arc(Math.min(LAST, c + r));
+    path.style.strokeDasharray = `${(b - a).toFixed(4)} 2`;
+    path.style.strokeDashoffset = (-a).toFixed(4);
+  }, [shape, pos, reach]);
+  useLayoutEffect(paintLit, [paintLit]);
+  useMotionValueEvent(pos, 'change', paintLit);
+  useMotionValueEvent(reach, 'change', paintLit);
+  useEffect(() => {
+    const c = animate(reach, open ? REACH_OPEN : REACH_IDLE, { duration: 0.7, ease: [0.32, 0.72, 0, 1] });
+    return () => c.stop();
+  }, [open, reach]);
+  // The ball slips into the station's ring: the ring catches it with one soft pulse.
+  const ringRef = useRef<HTMLSpanElement>(null);
+  const reduced = useReducedMotion();
+  const caught = useCallback(() => {
+    const el = ringRef.current;
+    if (reduced || !el) return;
+    // The ring is placed by its own translate3d, so the pulse has to scale after it (the standalone `scale`
+    // property would run first and scale the map position too, throwing the ring off its station).
+    const at = el.style.transform;
+    el.animate(
+      [
+        { transform: at, opacity: 0.6 },
+        { transform: `${at} scale(1.7)`, opacity: 1, offset: 0.32 },
+        { transform: at, opacity: 0.6 },
+      ],
+      { duration: 640, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' },
+    );
+  }, [reduced]);
+  // Closed, the ball and the stretch drift home to the committed station, wherever the list was left.
+  useEffect(() => {
+    if (open) return;
+    const c = animate(pos, sel, { type: 'spring', ...GLIDE });
+    return () => c.stop();
+  }, [open, sel, pos]);
 
   // One path of short crossbars, one per station.
   const ticks = shape.stations
@@ -193,21 +254,17 @@ function Drawing({ shape, sel, focus, open, fleet }: DrawingProps) {
       <svg className="strip-svg" width={shape.w} height={shape.h} viewBox={`0 0 ${shape.w} ${shape.h}`} aria-hidden="true">
         <path className="trk" d={shape.d} />
         <path className="trk-ticks" d={ticks} />
-        <path
-          className="trk-lit"
-          d={shape.d}
-          pathLength={1}
-          style={{ strokeDasharray: `${(b - a).toFixed(4)} 2`, strokeDashoffset: (-a).toFixed(4) }}
-        />
+        <path ref={litRef} className="trk-lit" d={shape.d} pathLength={1} />
       </svg>
 
-      {/* The station being tracked: a thin outline round the track, with a ring that spreads out now and then. */}
+      {/* The station being tracked: a small circle on the track that radar rings spread out from. */}
       <span className="mark-pulse" style={mark(sel)} aria-hidden="true">
         <i />
         <i />
       </span>
-      <span className="mark mark-sel tracked" style={mark(sel)} />
-      <span className="mark mark-focus" data-on={open} style={mark(focus)} />
+      <span ref={ringRef} className="mark mark-sel tracked" style={mark(sel)} />
+
+      <Orb shape={shape} pos={pos} open={open} sel={sel} onArrive={caught} />
 
       {vertical &&
         STATIONS.map((s, i) => {

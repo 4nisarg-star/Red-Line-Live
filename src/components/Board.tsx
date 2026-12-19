@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { useReducedMotion } from 'motion/react';
+import { useMotionValue, useReducedMotion } from 'motion/react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { Station } from '../data/stations';
 import { STATIONS, stationIndex } from '../data/stations';
@@ -63,6 +63,8 @@ export function Board({
   const commitStation = useCallback((i: number) => onSelect(STATIONS[i].id), [onSelect]);
   const browse = useBrowse(sel, commitStation);
   const fleet = useFleet(trains);
+  // Where the station list is centred, as a fractional index: the list moves it, the map's ball and lit stretch follow.
+  const reelPos = useMotionValue(sel);
   const live = useMemo(() => (arrivals ? liveArrivals(arrivals, now) : null), [arrivals, now]);
   const layout = portrait ? 'rows' : 'cols';
 
@@ -146,6 +148,7 @@ export function Board({
       focus={browse.focus}
       sel={sel}
       fleet={fleet}
+      pos={reelPos}
       onPick={browse.commit}
       onBrowse={browse.browseTo}
       onActivity={browse.touch}
@@ -160,6 +163,7 @@ export function Board({
       focus={browse.focus}
       open={browse.open}
       fleet={fleet}
+      pos={reelPos}
       onOpenAt={browse.openAt}
       onMove={browse.move}
     />

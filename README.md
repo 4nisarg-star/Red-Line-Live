@@ -16,9 +16,24 @@ Unofficial. Train data comes from the CTA Train Tracker API. Not affiliated with
 | v1.0 | Full app: any station, favorites, live map, server-side key, tests, liquid glass interface | commit `254a3b8` |
 | v1.1 | Hairline redesign: new interface on the Hairline UI kit, map labels restyled, liquid-glass dependency removed | PR #1 |
 | v1.2 | Board layout: skinny line map, pop-up zoom, large side-by-side countdowns, dock mode, one layout for phone, iPad and web | PR #3 |
-| v1.3 | iOS look: system font and colours in light and dark, Liquid Glass toolbar, rounded cards, native-style sheets, lists, switch, segmented control and slider. Same layout engine and data code | this branch |
+| v1.3 | iOS look: system font and colours in light and dark, Liquid Glass toolbar, rounded cards, native-style sheets, lists, switch, segmented control and slider. Same layout engine and data code | PR #4 |
+| v1.4 | Safety net for the CTA key: a station whitelist, a shared 10 second cache, a daily call budget with equal per-station shares, a per-IP rate limit, polite polling, and a usage page with alerts. See [Protecting the CTA key](#protecting-the-cta-key) | commits `211e8a2` and `0a4ac43` |
 
 The rebuild fixed the main weaknesses of v0: the key no longer lives in the browser, the CTA's timezone-less timestamps are converted correctly, and the data layer is tested.
+
+### What v1.4 added, in detail
+
+The key already lived only in the Netlify function. v1.4 limits how often anyone can make that function call CTA, and adds a way to see it happen.
+
+- **Whitelist.** Arrivals accept only the 33 real station ids and no other query parameter, and positions accept none. Anything else is a 400 before CTA is called. `Netlify-Vary: query=mapid` stops junk URL parameters from skipping the cache.
+- **Shared cache.** Arrivals and positions are cached at the Netlify edge for 10 seconds, so any number of viewers of a station share one CTA call.
+- **Daily budget.** Calls that reach CTA are counted in Netlify Blobs (`CTA_DAILY_BUDGET`, default 40,000). At 80% the cache lifetime stretches four times. At 100% the function answers 503 with `Retry-After` until the next day in Chicago. If the counter is down, calls go through so the app stays up.
+- **Equal shares and a station cap.** The budget is split in advance: every station is guaranteed the same number of calls (363 of the default), positions are guaranteed 8,000, and the rest is a shared pool. No station may use more than 4,320 calls a day (`CTA_STATION_CAP`). No station is favoured, Berwyn included.
+- **Rate limit.** Netlify allows 120 requests a minute per IP on the API paths. A normal client uses about 12.
+- **Polite clients.** The live screen polls every 10 seconds. Dock mode polls arrivals every 30 seconds and skips the train feed it never draws. Polls are jittered, back off after failures up to five minutes, honour `Retry-After`, and pause while the tab is hidden.
+- **Usage page and alerts.** With `USAGE_TOKEN` set, `/usage.html` and `GET /api/usage` show today's calls against the budget, calls by hour and station, refused calls, and the last 14 days. `ALERT_WEBHOOK_URL` (ntfy, Discord or Slack) gets one note each at 50, 80 and 100% of the budget, and one when the shared pool runs out.
+
+What it does not do: tell people apart, since there is no sign-in, or stop someone who requests every station from spending the shared pool. [How the shares work](#how-the-shares-work) has the full list.
 
 ## Features
 

@@ -35,6 +35,10 @@
 
   /* Tints. The app tint is systemRed, the Red Line's own colour. */
   --accent: #ff383c;
+  /* the browsing ball: deep, a little dim */
+  --purple: #6a38c9;
+  /* the ring that marks the station you are on: a deep purplish red, a step apart from the live-red of the trains */
+  --station: #9c1b5b;
   --on-accent: #ffffff;
   --orange: #ff8d28;
   --orange-ink: #b85400; /* the orange when it is text on a light surface, which needs more contrast */
@@ -109,6 +113,8 @@
   --fill-4: rgba(116, 116, 128, 0.18);
 
   --accent: #ff4245;
+  --purple: #7a4bdd;
+  --station: #c1306f;
   --orange: #ff9230;
   --orange-ink: #ff9230;
   --green: #30d158;
@@ -150,6 +156,8 @@
   --fill: rgba(120, 120, 128, 0.36);
   --fill-3: rgba(118, 118, 128, 0.24);
   --accent: #ff4245;
+  --purple: #7a4bdd;
+  --station: #c1306f;
   --orange: #ff9230;
   --orange-ink: #ff9230;
   --glass: rgba(118, 118, 128, 0.3);

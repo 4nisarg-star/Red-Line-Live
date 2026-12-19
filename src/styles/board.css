@@ -146,9 +146,7 @@
   stroke-width: 4;
   stroke-linecap: butt;
   filter: drop-shadow(0 0 5px var(--glow));
-  transition:
-    stroke-dasharray var(--dur-slow) var(--ease-out),
-    stroke-dashoffset var(--dur-slow) var(--ease-out);
+  /* moved a frame at a time by LineMap, so no transition here: it would only make it lag behind the ball */
 }
 
 /* the committed station, and the one being browsed */
@@ -187,27 +185,21 @@
   margin: -19px 0 0 -3px;
 }
 /*
- * The station being tracked is a thin, dim outline round the track, not a solid bar with a white ring, so the
- * lit stretch of line stays the loudest thing on the map. A ring spreads out from it now and then, the same
- * slow radar as Dock mode, but smaller to suit the narrow map.
+ * The station being tracked is a small circle on the track, and radar spreads out from it: two rings,
+ * each leaving as the last one fades, the same idea as Dock mode's `ping`, sized to the narrow map. The
+ * circle is only a ring with a faint fill, so the lit stretch of line stays the loudest thing here.
  */
-.strip[data-axis='v'] .mark-sel.tracked {
-  width: 24px;
-  height: 9px;
-  margin: -4.5px 0 0 -12px;
-}
-.strip[data-axis='h'] .mark-sel.tracked {
-  width: 9px;
-  height: 24px;
-  margin: -12px 0 0 -4.5px;
-}
-.mark-sel.tracked {
+.strip[data-axis] .mark-sel.tracked {
+  --s: 15px;
   box-sizing: border-box;
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  background: none;
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  border: 1.5px solid var(--station);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--station) 22%, transparent);
   box-shadow: none;
-  opacity: 0.6;
+  opacity: 0.95;
 }
 .mark-pulse {
   position: absolute;
@@ -218,39 +210,106 @@
   pointer-events: none;
   transition: transform var(--dur-slow) var(--ease-out);
 }
+/* each wave starts as big as the circle and spreads out from under it */
 .mark-pulse i {
   position: absolute;
-  left: -12px;
-  top: -12px;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--accent);
+  left: -7.5px;
+  top: -7.5px;
+  width: 15px;
+  height: 15px;
+  box-sizing: border-box;
+  border: 1.25px solid var(--station);
   border-radius: 50%;
   opacity: 0;
-  animation: radar 7s var(--ease-out) infinite;
+  animation: radar 5s cubic-bezier(0.2, 0.55, 0.3, 1) infinite;
 }
 .mark-pulse i + i {
-  animation-delay: 3.5s;
+  animation-delay: 2.5s;
 }
-/* the same slow ring as Dock mode's `ping`, but it grows less far, to suit the narrow map */
 @keyframes radar {
   0% {
-    transform: scale(0.25);
-    opacity: 0.55;
+    transform: scale(1);
+    opacity: 0.7;
   }
-  70%,
+  75%,
   100% {
-    transform: scale(3.6);
+    transform: scale(5.2);
     opacity: 0;
   }
 }
-.mark-focus {
-  background: var(--label);
-  box-shadow: 0 0 0 2px var(--bg);
-  opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+  .mark-pulse i {
+    animation: none;
+  }
 }
-.mark-focus[data-on='true'] {
-  opacity: 1;
+
+/*
+ * The pointer for the station being browsed: a small, dimly lit deep purple ball, built like a train's
+ * comet (core, breathing halo, tail) but purple, and with a trail that Orb.tsx sizes by speed. It is
+ * drawn pointing along +x with its trail at -x, and turned to follow the track, the same as a train.
+ */
+.orb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  /* Orb.tsx sets the opacity every frame: it is 0 while the ball is tucked into the station's ring */
+  opacity: 0;
+  will-change: transform;
+}
+.orb > *,
+.orb-body > * {
+  position: absolute;
+  display: block;
+}
+/* the ball itself (not the trail) is what grows out of the ring and shrinks back into it */
+.orb-body {
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.orb-core {
+  --s: 7px;
+  width: var(--s);
+  height: var(--s);
+  left: calc(var(--s) / -2);
+  top: calc(var(--s) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 32%, color-mix(in srgb, var(--purple) 70%, #fff) 0%, var(--purple) 60%);
+  box-shadow: 0 0 7px 1px color-mix(in srgb, var(--purple) 55%, transparent);
+}
+.orb-halo {
+  --s: 34px;
+  width: var(--s);
+  height: var(--s);
+  left: calc(var(--s) / -2);
+  top: calc(var(--s) / -2);
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--purple) 42%, transparent) 0%, transparent 68%);
+  animation: comet-breathe 3.4s ease-in-out infinite;
+}
+.orb-tail {
+  left: -150px;
+  top: -44px;
+  overflow: visible;
+  fill: none;
+}
+.orb-strand {
+  fill: none;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.orb-strand-soft {
+  stroke-width: 5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb-halo {
+    animation: none;
+  }
 }
 
 /* names: hidden until the zoom is open, then only the stations near the one being browsed */
@@ -310,7 +369,7 @@
 .comet {
   --k: 1;
   --tone: var(--accent);
-  --halo-amt: 42%;
+  --halo-amt: 34%;
   position: absolute;
   left: 50%;
   top: 50%;
@@ -320,10 +379,10 @@
 }
 /* :where keeps this as light as a plain .comet rule, so Dock mode's own halo below still wins */
 :where(:root[data-theme='dark']) .comet {
-  --halo-amt: 64%;
+  --halo-amt: 50%;
 }
 .dock .comet {
-  --halo-amt: 56%;
+  --halo-amt: 45%;
   opacity: 0.8;
 }
 .zoom-pop .comet {
@@ -345,7 +404,7 @@
   top: calc(var(--s) / -2);
   border-radius: 50%;
   background: var(--tone);
-  box-shadow: 0 0 calc(var(--k) * 4px) color-mix(in srgb, var(--tone) 70%, transparent);
+  box-shadow: 0 0 calc(var(--k) * 3.5px) color-mix(in srgb, var(--tone) 55%, transparent);
 }
 .comet-halo {
   --s: calc(var(--k) * 28px);
@@ -457,24 +516,30 @@
 .zoom-scroll {
   position: absolute;
   inset: 0;
-  scrollbar-width: none;
-  overscroll-behavior: contain;
+  overflow: hidden;
+  /* The list is moved by script (see ZoomList), so the browser must not scroll, pan or select under a finger. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
 }
-.zoom-scroll::-webkit-scrollbar {
-  display: none;
+.zoom-scroll:active {
+  cursor: grabbing;
+}
+/* what moves: every row, the pads that centre them, and the trains, slid together by one transform */
+.zoom-reel {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
 }
 .zoom-scroll[data-axis='v'] {
-  overflow-x: hidden;
-  overflow-y: auto;
-  scroll-snap-type: y mandatory;
   -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
   mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
 }
-.zoom-scroll[data-axis='h'] {
+.zoom-scroll[data-axis='h'] .zoom-reel {
   display: flex;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
+}
+.zoom-scroll[data-axis='h'] {
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
 }
@@ -496,7 +561,7 @@
   background: none;
   text-align: left;
   color: inherit;
-  scroll-snap-align: center;
+  -webkit-user-drag: none;
   --tw: 14px;
   --th: 3px;
   --fs: 20px;
@@ -1219,6 +1284,7 @@
   stroke: var(--label-4);
 }
 .dock .mark-sel {
+  background: var(--station);
   opacity: 0.8;
   box-shadow: none;
   transition: none;
@@ -1238,7 +1304,7 @@
   top: -14px;
   width: 28px;
   height: 28px;
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--station);
   border-radius: 50%;
   opacity: 0;
   animation: ping 7s var(--ease-out) infinite;
@@ -1379,7 +1445,7 @@
   left: 0;
   top: 0;
   border-radius: 3px;
-  background: var(--accent);
+  background: var(--station);
   opacity: 0.85;
   will-change: transform;
 }
